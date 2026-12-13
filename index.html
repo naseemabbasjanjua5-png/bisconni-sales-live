@@ -188,7 +188,10 @@ function normName(s){
   if(key.startsWith("M") && key.length>1) return key.slice(1);
   return key;
 }
-const BRAND_ALIASES = {"FLO Cake":"FLO","Chai Wala Cake":"Chai Wala Biskut",
+/* Dump brand "Chai Wala Biskut" (SKU Chai Wala Plain Cake) is target FMO
+   brand "CW Plain Cake" — canonicalise sales onto the target name. */
+const BRAND_ALIASES = {"FLO Cake":"FLO","Chai Wala Cake":"CW Plain Cake",
+  "Chai Wala Biskut":"CW Plain Cake",
   "Lotus Cake":"Lotus","Zeera":"Zeera Cookies",
   "Classic Chocolate Chip Cake":"Chocolate Chip Cake"};
 const canonBrand = s => BRAND_ALIASES[String(s||"").trim()] || String(s||"").trim();
@@ -264,7 +267,9 @@ function splitDatasetForUpload(key, rows){
   const byCode={};
   const push=(code,row)=>{ if(!code) return; (byCode[code]=byCode[code]||[]).push(row); };
   for(const raw of rows){
-    const r=key==="universe"?fixUniverseRow(raw):raw;
+    let r=key==="universe"?fixUniverseRow(raw):raw;
+    const bi=key==="dump"?8:key==="target"?3:-1;
+    if(bi>=0 && r[bi] && canonBrand(r[bi])!==r[bi]){ r=[...r]; r[bi]=canonBrand(r[bi]); }
     if(key==="dump") push(r[1],r);
     else if(key==="target") push(codeByNameKey[r[0]]||("TGT-"+r[0]),r);
     else push(r[0],r); // universe/penetration/kpi/fieldtime: code is field 0
@@ -283,8 +288,14 @@ function assembleData(appRows){
     }
     else if(row.dsr_code==="__meta__" && row.dataset==="data_note")
       note=(row.payload||{}).note||"";
-    else if(data[row.dataset] && Array.isArray(row.payload))
-      data[row.dataset].push(...row.payload);
+    else if(data[row.dataset] && Array.isArray(row.payload)){
+      // older payloads may carry pre-alias brand names; canonicalise on load
+      const bi=row.dataset==="dump"?8:row.dataset==="target"?3:-1;
+      for(const r of row.payload){
+        if(bi>=0 && r[bi]){ const c=[...r]; c[bi]=canonBrand(r[bi]); data[row.dataset].push(c); }
+        else data[row.dataset].push(r);
+      }
+    }
   }
   return {data,baseline,note};
 }
@@ -510,8 +521,8 @@ function computeMetrics(data,directory,codes,day){
   const brands=new Map();
   const brow=b=>{ if(!brands.has(b)) brands.set(b,{brand:b,target:0,ach:0,outlets:new Set()});
     return brands.get(b); };
-  tgt.forEach(r=>brow(r[3]).target+=r[4]);
-  mtd.forEach(r=>{ const b=brow(r[8]); b.ach+=r[10]; b.outlets.add(r[3]); });
+  tgt.forEach(r=>brow(canonBrand(r[3])).target+=r[4]);
+  mtd.forEach(r=>{ const b=brow(canonBrand(r[8])); b.ach+=r[10]; b.outlets.add(r[3]); });
   const brandRows=[...brands.values()].map(b=>({
     brand:b.brand,target:b.target,ach:b.ach,
     achPct:b.target?100*b.ach/b.target:0,
@@ -536,7 +547,7 @@ const PRIORITY_BRANDS=[
   {brand:"Cake Rusk",display:"Cake Rusk",upDsr:{RT:50,PS:80},upTeam:45},
   {brand:"Day Dream",display:"Day Dream",upDsr:{RT:30,PS:80},upTeam:30},
   {brand:"Cocomo",display:"Cocomo",upDsr:{RT:90,PS:95},upTeam:90},
-  {brand:"Chai Wala Biskut",display:"Chai Wala Cake",upDsr:{RT:30,PS:50},upTeam:30}];
+  {brand:"CW Plain Cake",display:"Chai Wala Cake",upDsr:{RT:30,PS:50},upTeam:30}];
 function channelGroup(row){
   if(String(row[7]||"").trim().toLowerCase()==="wholesale") return "WS";
   const sp=String(row[12]||"").trim().toLowerCase();
@@ -558,8 +569,8 @@ function incentiveStats(data,directory,codes,day){
     mtd.forEach(r=>{ if(r[0]<=maxDay){ const g=channelGroup(r);
       a[g]+=r[10]||0; a.TB+=r[10]||0; } }); return a; };
   const brandTarget={},brandAch={};
-  tgt.forEach(r=>brandTarget[r[3]]=(brandTarget[r[3]]||0)+(r[4]||0));
-  mtd.forEach(r=>brandAch[r[8]]=(brandAch[r[8]]||0)+(r[10]||0));
+  tgt.forEach(r=>{ const b=canonBrand(r[3]); brandTarget[b]=(brandTarget[b]||0)+(r[4]||0); });
+  mtd.forEach(r=>{ const b=canonBrand(r[8]); brandAch[b]=(brandAch[b]||0)+(r[10]||0); });
   const totalCall=kpi.reduce((a,r)=>a+(r[2]||0),0);
   const cp=totalCall?100*kpi.reduce((a,r)=>a+(r[3]||0),0)/totalCall:null;
   // SKU/Bill per channel group
@@ -578,7 +589,7 @@ function incentiveStats(data,directory,codes,day){
   const uniDenom={RT:uniRT.size,WS:uniWS.size,PS:psShops.size,RTPS:uniRT.size};
   const upPct=(brand,group)=>{
     const shops=new Set();
-    mtd.forEach(r=>{ if(r[8]!==brand) return; const g=channelGroup(r);
+    mtd.forEach(r=>{ if(canonBrand(r[8])!==canonBrand(brand)) return; const g=channelGroup(r);
       if(group==="RTPS"?(g==="RT"||g==="PS"):g===group) shops.add(r[3]); });
     const den=uniDenom[group];
     return {shops:shops.size,denom:den,pct:den?100*shops.size/den:null};
@@ -705,7 +716,7 @@ function asmIncentive(data,directory,day){
 /* Brand-wise zero purchase shops (MTD) for a pool of DSR codes */
 function brandZeroPurchase(data,codes,day,brand){
   const codeSet=new Set(codes),ym=day.slice(0,7);
-  const bought=new Set(data.dump.filter(r=>codeSet.has(r[1])&&r[8]===brand&&
+  const bought=new Set(data.dump.filter(r=>codeSet.has(r[1])&&canonBrand(r[8])===canonBrand(brand)&&
     r[0].slice(0,7)===ym&&r[0]<=day).map(r=>r[3]));
   const uni=data.universe.filter(r=>codeSet.has(r[0]));
   const seen=new Set(),zero=[];
@@ -715,8 +726,8 @@ function brandZeroPurchase(data,codes,day,brand){
 }
 function brandZeroSummary(data,codes,day){
   const brands=new Set();
-  data.dump.forEach(r=>{ if(r[8]) brands.add(r[8]); });
-  data.target.forEach(r=>{ if(r[3]) brands.add(r[3]); });
+  data.dump.forEach(r=>{ if(r[8]) brands.add(canonBrand(r[8])); });
+  data.target.forEach(r=>{ if(r[3]) brands.add(canonBrand(r[3])); });
   return [...brands].sort().map(b=>{
     const z=brandZeroPurchase(data,codes,day,b);
     return {brand:b,zero:z.zero.length,universe:z.universe,bought:z.bought};
@@ -728,7 +739,7 @@ function zeroPurchaseToday(data,codes,day,brand){
   const dayRows=data.dump.filter(r=>codeSet.has(r[1])&&r[0]===day);
   const workedPjps=[...new Set(dayRows.map(r=>r[6]).filter(Boolean))];
   const pjpSet=new Set(workedPjps);
-  const bought=new Set(dayRows.filter(r=>!brand||r[8]===brand).map(r=>r[3]));
+  const bought=new Set(dayRows.filter(r=>!brand||canonBrand(r[8])===canonBrand(brand)).map(r=>r[3]));
   const seen=new Map();
   data.universe.forEach(r=>{ if(codeSet.has(r[0])&&pjpSet.has(r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
   const zero=sortShopRows([...seen.values()].filter(r=>!bought.has(r[2])));
@@ -742,10 +753,10 @@ function brandZeroSummaryToday(data,codes,day){
   const seen=new Map();
   data.universe.forEach(r=>{ if(codeSet.has(r[0])&&pjpSet.has(r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
   const brands=new Set();
-  data.dump.forEach(r=>{ if(r[8]) brands.add(r[8]); });
-  data.target.forEach(r=>{ if(r[3]) brands.add(r[3]); });
+  data.dump.forEach(r=>{ if(r[8]) brands.add(canonBrand(r[8])); });
+  data.target.forEach(r=>{ if(r[3]) brands.add(canonBrand(r[3])); });
   return [...brands].sort().map(b=>{
-    const bought=new Set(dayRows.filter(r=>r[8]===b).map(r=>r[3]));
+    const bought=new Set(dayRows.filter(r=>canonBrand(r[8])===b).map(r=>r[3]));
     const boughtIn=[...bought].filter(c=>seen.has(c)).length;
     return {brand:b,zero:seen.size-boughtIn,universe:seen.size,bought:boughtIn};
   }).sort((a,b)=>b.zero-a.zero);
@@ -923,8 +934,8 @@ function renderBrandZero(dir,day){
   const el=$("brandZeroSection"); if(!el||!user) return;
   const codes=selectedCodes();
   const brands=new Set();
-  DATA.dump.forEach(r=>{ if(r[8]) brands.add(r[8]); });
-  DATA.target.forEach(r=>{ if(r[3]) brands.add(r[3]); });
+  DATA.dump.forEach(r=>{ if(r[8]) brands.add(canonBrand(r[8])); });
+  DATA.target.forEach(r=>{ if(r[3]) brands.add(canonBrand(r[3])); });
   const brandList=[...brands].sort();
   const prev=$("brandZeroSel")?$("brandZeroSel").value:"";
   const brand=brandList.includes(prev)?prev:(brandList.includes("Cocomo")?"Cocomo":brandList[0]||"");
