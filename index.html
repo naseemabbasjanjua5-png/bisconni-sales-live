@@ -479,6 +479,8 @@ function computeMetrics(data,directory,codes,day){
   const prodToday=new Set(today.map(r=>r[3])).size;
   const linesToday=new Set(today.map(r=>r[5]+"|"+r[9])).size;
   const totalCall=sum(kpi,2), ecoShops=sum(pen,2);
+  const invMtd=new Set(mtd.map(r=>r[5])).size;
+  const linesMtd=new Set(mtd.map(r=>r[5]+"|"+r[9])).size;
   // Field time: average hours per DSR per day when dates exist, else per row
   let fieldTime=null;
   if(ft.length){
@@ -499,6 +501,7 @@ function computeMetrics(data,directory,codes,day){
     "CP %":totalCall?100*sum(kpi,3)/totalCall:0,
     "Strike Rate %":ecoShops?100*sum(pen,3)/ecoShops:0,
     "SKU / Bill":invToday?linesToday/invToday:0,
+    "LPPC":invMtd?linesMtd/invMtd:0,
     "Drop Size CTN":invToday?sum(today,10)/invToday:0,
     "Drop Size Value":invToday?sum(today,11)/invToday:0,
     "Field Time (hrs)":fieldTime
@@ -778,14 +781,15 @@ function groupDetail(data,dir,codes,day,keyFn){
   const groups=new Map();
   const grp=r=>{ const k=keyFn(r);
     if(!groups.has(k)) groups.set(k,{label:k,dsrs:[],tsms:new Set(),target:0,ach:0,
-      uni:new Set(),prodShops:new Set(),totalCall:0,prodCall:0});
+      uni:new Set(),prodShops:new Set(),totalCall:0,prodCall:0,invoices:new Set(),lines:new Set()});
     return groups.get(k); };
   const byCode={}; rows.forEach(r=>byCode[r.dsr]=grp(r));
   rows.forEach(r=>{ const g=byCode[r.dsr]; g.dsrs.push(r.name); if(r.tsm) g.tsms.add(r.tsm); });
   data.target.forEach(r=>{ const c=nameToCode[r[0]];
     if(c && byCode[c]) byCode[c].target+=r[4]||0; });
   data.dump.forEach(r=>{ const g=byCode[r[1]];
-    if(g && r[0].slice(0,7)===ym && r[0]<=day){ g.ach+=r[10]||0; g.prodShops.add(r[3]); } });
+    if(g && r[0].slice(0,7)===ym && r[0]<=day){ g.ach+=r[10]||0; g.prodShops.add(r[3]);
+      g.invoices.add(r[5]); g.lines.add(r[5]+"|"+r[9]); } });
   data.universe.forEach(r=>{ const g=byCode[r[0]]; if(g) g.uni.add(r[2]); });
   data.kpi.forEach(r=>{ const g=byCode[r[0]];
     if(g){ g.totalCall+=r[2]||0; g.prodCall+=r[3]||0; } });
@@ -795,13 +799,16 @@ function groupDetail(data,dir,codes,day,keyFn){
       dsrCount:g.dsrs.length,target:g.target,ach:g.ach,
       achPct:g.target?100*g.ach/g.target:0,universe:g.uni.size,prod,
       prodPct:g.uni.size?100*prod/g.uni.size:0,
-      zero:g.uni.size-prod,cp:g.totalCall?100*g.prodCall/g.totalCall:null};
+      zero:g.uni.size-prod,cp:g.totalCall?100*g.prodCall/g.totalCall:null,
+      totalCall:g.totalCall,prodCall:g.prodCall,
+      invoices:g.invoices.size,lines:g.lines.size,
+      lppc:g.invoices.size?g.lines.size/g.invoices.size:null};
   }).sort((a,b)=>Math.min(...[...a.tsms].map(tsmRank),tsmRank(a.label))-
                    Math.min(...[...b.tsms].map(tsmRank),tsmRank(b.label))||
                    alphaCmp(a.label,b.label));
 }
 function detailTableHTML(title,rows,cols){
-  const tot={target:0,ach:0,universe:0,prod:0,zero:0,dsrCount:0};
+  const tot={target:0,ach:0,universe:0,prod:0,zero:0,dsrCount:0,totalCall:0,prodCall:0,invoices:0,lines:0};
   rows.forEach(r=>{ for(const k in tot) tot[k]+=r[k]||0; });
   const head=cols.map(c=>"<th>"+esc(c[0])+"</th>").join("");
   const body=rows.map(r=>"<tr>"+cols.map(c=>"<td>"+c[1](r)+"</td>").join("")+"</tr>").join("");
@@ -826,7 +833,10 @@ function renderDetail(dir,day){
     ["Prod Pop",r=>fmt(r.prod,0),t=>fmt(t.prod,0)],
     ["Prod %",r=>fmt(r.prodPct,1)+"%",t=>t.universe?fmt(100*t.prod/t.universe,1)+"%":"—"],
     ["Zero Purchase",r=>fmt(r.zero,0),t=>fmt(t.zero,0)],
-    ["CP %",r=>r.cp==null?"—":fmt(r.cp,1)+"%"]]);
+    ["CP %",r=>r.cp==null?"—":fmt(r.cp,1)+"%",
+      t=>t.totalCall?fmt(100*t.prodCall/t.totalCall,1)+"%":"—"],
+    ["LPPC",r=>r.lppc==null?"—":fmt(r.lppc,2),
+      t=>t.invoices?fmt(t.lines/t.invoices,2):"—"]]);
   const drows=groupDetail(DATA,dir,codes,day,r=>distributorForDsr(DATA,r.dsr));
   html+=detailTableHTML(user.admin?"Distributor-wise Detail":"Distributor Details",drows,[
     ["Distributor",r=>esc(r.label)],
@@ -836,12 +846,17 @@ function renderDetail(dir,day){
     ["Universe",r=>fmt(r.universe,0),t=>fmt(t.universe,0)],
     ["Prod Pop",r=>fmt(r.prod,0),t=>fmt(t.prod,0)],
     ["Prod %",r=>fmt(r.prodPct,1)+"%",t=>t.universe?fmt(100*t.prod/t.universe,1)+"%":"—"],
-    ["Zero Purchase",r=>fmt(r.zero,0),t=>fmt(t.zero,0)]]);
+    ["Zero Purchase",r=>fmt(r.zero,0),t=>fmt(t.zero,0)],
+    ["CP %",r=>r.cp==null?"—":fmt(r.cp,1)+"%",
+      t=>t.totalCall?fmt(100*t.prodCall/t.totalCall,1)+"%":"—"],
+    ["LPPC",r=>r.lppc==null?"—":fmt(r.lppc,2),
+      t=>t.invoices?fmt(t.lines/t.invoices,2):"—"]]);
   el.innerHTML=html;
 }
 
 /* ================= INCENTIVE / BRAND-ZERO UI ================= */
-let zeroMode="MTD";   // "MTD" | "Today" — shared by zero + brand-zero sections
+let zeroMode="MTD";   // overall Zero Purchase: "MTD" | "Today"
+let brandZeroMode="MTD"; // Brand-wise Zero Purchase own toggle, default MTD
 function incentiveTableHTML(title,result){
   const rows=result.items.map(i=>"<tr><td>"+esc(i.item)+"</td><td>"+esc(i.criteria)+
     "</td><td>"+esc(i.current)+"</td><td>"+esc(i.required)+"</td><td>"+esc(i.status)+
@@ -898,7 +913,8 @@ function renderIncentive(dir,day){
   html+='<p class="small">Month-end criteria (CP, SKU/Bill, priority brands, numeric) show '+
     '"earned so far" only when already met; final incentive is at month end. Week 2 is '+
     'in-progress until the 15th. Channel with no target for that DSR/team = n/a. '+
-    'CP = KPI % Prod Call. SKU/Bill last-month baseline = Nov 1–9 dump. '+
+    'CP = KPI % Prod Call (exact call-weighted: productive ÷ scheduled calls). '+
+    'LPPC = invoice lines ÷ productive invoices (MTD). SKU/Bill baseline = Nov 1–9 dump. '+
     'UP% denominator: RT = Retail universe shops, PS = unique Perfect Store outlets in '+
     'MTD dump (universe file has no PS flag), RT+PS = RT universe (PS is a subset of retail).</p>';
   el.innerHTML=html;
@@ -912,21 +928,26 @@ function renderBrandZero(dir,day){
   const brandList=[...brands].sort();
   const prev=$("brandZeroSel")?$("brandZeroSel").value:"";
   const brand=brandList.includes(prev)?prev:(brandList.includes("Cocomo")?"Cocomo":brandList[0]||"");
-  const summary=zeroMode==="Today"?brandZeroSummaryToday(DATA,codes,day)
+  const summary=brandZeroMode==="Today"?brandZeroSummaryToday(DATA,codes,day)
                                   :brandZeroSummary(DATA,codes,day);
-  const res=zeroMode==="Today"?zeroPurchaseToday(DATA,codes,day,brand)
+  const res=brandZeroMode==="Today"?zeroPurchaseToday(DATA,codes,day,brand)
                               :brandZeroPurchase(DATA,codes,day,brand);
   const cap=500,shown=res.zero.slice(0,cap);
-  let html="<h2>Brand-wise Zero Purchase Shops ("+(zeroMode==="Today"?day:"MTD")+")</h2>"+
+  let html="<h2>Brand-wise Zero Purchase Shops ("+(brandZeroMode==="Today"?day:"MTD")+")</h2>"+
+    '<div class="row" style="margin:8px 0">'+
+    '<div style="flex:0 0 auto"><button id="brandZeroToday" type="button"'+
+      (brandZeroMode==="Today"?' class="danger"':"")+'>Today</button></div>'+
+    '<div style="flex:0 0 auto"><button id="brandZeroMtd" type="button"'+
+      (brandZeroMode==="MTD"?' class="danger"':"")+'>MTD</button></div></div>'+
     '<div class="row"><div><label for="brandZeroSel">Brand</label><select id="brandZeroSel">'+
     brandList.map(b=>'<option'+(b===brand?" selected":"")+">"+esc(b)+"</option>").join("")+
     "</select></div></div>";
-  if(zeroMode==="Today"&&!res.hasData){
+  if(brandZeroMode==="Today"&&!res.hasData){
     html+='<p class="small">No sales/route data for this date for the selected pool.</p>';
   }else{
     html+='<p class="small"><b>'+esc(brand)+"</b>: "+fmt(res.zero.length,0)+
       " zero purchase shops out of "+fmt(res.universe,0)+
-      (zeroMode==="Today"?" universe shops in worked PJPs ("+res.workedPjps.length+" PJPs)":" universe shops")+
+      (brandZeroMode==="Today"?" universe shops in worked PJPs ("+res.workedPjps.length+" PJPs)":" universe shops")+
       " · bought: "+fmt(res.bought,0)+
       (res.zero.length>cap?" · showing first "+cap+" rows":"")+"</p>";
     html+='<div class="tblwrap"><table><tr><th>Shop Name</th><th>Code</th><th>PJP</th>'+
@@ -935,13 +956,16 @@ function renderBrandZero(dir,day){
         "</td><td>"+esc(r[5])+"</td><td>"+esc(r[6])+"</td><td>"+esc(r[1])+"</td></tr>").join("")+
       "</table></div>";
   }
-  html+="<h3>Zero purchase count by brand ("+(zeroMode==="Today"?day:"MTD")+")</h3>"+
+  html+="<h3>Zero purchase count by brand ("+(brandZeroMode==="Today"?day:"MTD")+")</h3>"+
     '<div class="tblwrap"><table><tr><th>Brand</th><th>Zero Purchase</th><th>Bought</th><th>Universe</th></tr>'+
     summary.map(s=>"<tr><td>"+esc(s.brand)+"</td><td>"+fmt(s.zero,0)+"</td><td>"+
       fmt(s.bought,0)+"</td><td>"+fmt(s.universe,0)+"</td></tr>").join("")+"</table></div>";
   el.innerHTML=html;
   const sel=$("brandZeroSel");
   if(sel) sel.addEventListener("change",()=>renderBrandZero(dir,day));
+  const bt=$("brandZeroToday"), bm=$("brandZeroMtd");
+  if(bt) bt.addEventListener("click",()=>{ brandZeroMode="Today"; renderBrandZero(dir,day); });
+  if(bm) bm.addEventListener("click",()=>{ brandZeroMode="MTD"; renderBrandZero(dir,day); });
 }
 function renderZeroSection(dir,day,mtdZero){
   const codes=selectedCodes();
@@ -1065,17 +1089,20 @@ function render(){
   const {m,zero,brandRows}=computeMetrics(DATA,dir,selectedCodes(),day);
   $("headSub").textContent=user.name+"  |  data up to "+day;
   $("dataStatus").textContent=dataStatusText();
-  $("dataNote").textContent=DATA_NOTE?("Data: "+DATA_NOTE):"";
+  $("dataNote").textContent=(DATA_NOTE?("Data: "+DATA_NOTE+" · "):"")+
+    "CP % = exact call-weighted (productive calls ÷ scheduled calls, KPI). "+
+    "LPPC = invoice lines ÷ productive invoices (MTD dump).";
   $("dashTitle").textContent="Dashboard  (Time Gone: "+Math.round(timeGone(day))+"%, Friday off)";
   const rows=[["Target CTN","Ach CTN","Ach %","RPD CTN"],
     ["Universe","Prod MTD","Zero Purchase MTD","Penetration %"],
     ["Today CTN","Today Value","Invoices","Prod Today"],
-    ["CP %","Strike Rate %","SKU / Bill","Drop Size CTN","Drop Size Value","Field Time (hrs)"]];
+    ["CP %","Strike Rate %","SKU / Bill","LPPC","Drop Size CTN","Drop Size Value","Field Time (hrs)"]];
   const ints=new Set(["Universe","Prod MTD","Zero Purchase MTD","Invoices","Prod Today"]);
   $("cards").innerHTML=rows.map(r=>'<div class="grid">'+r.map(k=>{
     const v=m[k];
     const txt=v==null?"—":ints.has(k)?fmt(v,0)
-      :fmt(v,(k==="Today Value"||k==="Drop Size Value")?0:1)+(/%$/.test(k)?"%":"");
+      :fmt(v,(k==="Today Value"||k==="Drop Size Value")?0:
+        (k==="SKU / Bill"||k==="LPPC")?2:1)+(/%$/.test(k)?"%":"");
     const click=k==="Zero Purchase MTD"?' id="zeroCard" style="cursor:pointer" title="Tap for that day\'s zero purchase shops"':"";
     return '<div class="card"'+click+'><div class="l">'+esc(k)+'</div><div class="v">'+txt+'</div></div>';
   }).join("")+"</div>").join("");
