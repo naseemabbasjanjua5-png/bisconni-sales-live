@@ -248,13 +248,23 @@ function profileToUser(p){
           admin:p.role==="admin", role:p.role, username:"@"+p.username,
           tsm:p.tsm||"", dsr_code:p.dsr_code||""};
 }
+/* Universe source quirk: Khanqah Dogra shops arrive with blank Order Booker
+   code/name; that town is M Nadeem's (D0499OB1, Haris Traders). Assign them
+   so Haris universe shows. Other blank rows stay unassigned (dropped). */
+function fixUniverseRow(r){
+  if(!r[0] && String(r[6]||"").trim().toUpperCase()==="KHANQAH DOGRA"){
+    const c=[...r]; c[0]="D0499OB1"; c[1]="M NADEEM"; return c;
+  }
+  return r;
+}
 /* Split a parsed dataset into per-DSR payload rows for upsert. Pure/testable. */
 function splitDatasetForUpload(key, rows){
   const codeByNameKey={};
   for(const u of USER_DIRECTORY) if(u.role==="dsr") codeByNameKey[normName(u.name)]=u.code;
   const byCode={};
   const push=(code,row)=>{ if(!code) return; (byCode[code]=byCode[code]||[]).push(row); };
-  for(const r of rows){
+  for(const raw of rows){
+    const r=key==="universe"?fixUniverseRow(raw):raw;
     if(key==="dump") push(r[1],r);
     else if(key==="target") push(codeByNameKey[r[0]]||("TGT-"+r[0]),r);
     else push(r[0],r); // universe/penetration/kpi/fieldtime: code is field 0
@@ -350,10 +360,10 @@ function stdUniverse(headers,rows){
     const shop=String(cell(r,ix.shop)).trim(); if(!shop||seen.has(shop)) continue;
     if(/in-?active/i.test(String(cell(r,ix.status)))) continue;
     seen.add(shop);
-    out.push([cleanCode(cell(r,ix.dsr)),String(cell(r,ix.name)).trim(),shop,
+    out.push(fixUniverseRow([cleanCode(cell(r,ix.dsr)),String(cell(r,ix.name)).trim(),shop,
       String(cell(r,ix.shopName)).trim(),String(cell(r,ix.pjp)).trim(),
       String(cell(r,ix.ch)).trim(),String(cell(r,ix.town)).trim(),
-      String(cell(r,ix.chType)).trim(),String(cell(r,ix.dist)).trim()]);
+      String(cell(r,ix.chType)).trim(),String(cell(r,ix.dist)).trim()]));
   }
   return out;
 }
