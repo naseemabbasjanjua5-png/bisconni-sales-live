@@ -86,6 +86,11 @@
     <div id="cards"></div>
     <p class="small" id="cardNote"></p>
 
+    <div id="detailSection"></div>
+
+    <h2>Brand-wise Target vs Ach (CTN) and Productivity</h2>
+    <div class="tblwrap"><table id="brandTable"></table></div>
+
     <details class="panel" id="zeroSection">
       <summary id="zeroTitle">Zero purchase shops MTD</summary>
       <div class="row" style="margin:8px 0">
@@ -96,10 +101,6 @@
       <div class="tblwrap"><table id="zeroTable"></table></div>
     </details>
 
-    <h2>Brand-wise Target vs Ach (CTN) and Productivity</h2>
-    <div class="tblwrap"><table id="brandTable"></table></div>
-
-    <div id="detailSection"></div>
     <div id="incentiveSection"></div>
     <div id="brandZeroSection"></div>
     <footer class="datafoot">
@@ -160,6 +161,24 @@ const USER_DIRECTORY = [
 const USERS = USER_DIRECTORY; // directory only (no passwords) - auth is Supabase
 const SEED_DSRS = USERS.filter(u=>u.role==="dsr")
   .map(u=>({code:u.code,name:u.name,tsm:u.tsm}));
+/* Owner TSM order ("similarity") used in every people/shop list:
+   Naseem, then Sufian, then Ali Hassan, then Irfan; alphabetical within team. */
+const TSM_ORDER=["Naseem Abbas","Muhammad Sufiyan Ashiq","Ali Hassan","Irfan Ul Moqtadar"];
+const SEED_CODES=new Set(SEED_DSRS.map(r=>r.code));
+const SEED_BY_CODE={}; SEED_DSRS.forEach(r=>SEED_BY_CODE[r.code]=r);
+function tsmRank(tsm){ const i=TSM_ORDER.indexOf(String(tsm||"").trim());
+  return i<0?TSM_ORDER.length:i; }
+const alphaCmp=(a,b)=>String(a||"").toUpperCase()<String(b||"").toUpperCase()?-1:
+  String(a||"").toUpperCase()>String(b||"").toUpperCase()?1:0;
+function dsrOrderCmp(a,b){ return tsmRank(a.tsm)-tsmRank(b.tsm)||alphaCmp(a.name,b.name); }
+function sortDsrRows(rows){ return [...rows].sort(dsrOrderCmp); }
+/* Universe rows: [dsr,dsr_name,shop_code,shop_name,...] — order by the
+   shop DSR's TSM sequence, then DSR name, then shop name. */
+function sortShopRows(rows){
+  const info=r=>SEED_BY_CODE[r[0]]||{tsm:"",name:r[1]||""};
+  return [...rows].sort((a,b)=>tsmRank(info(a).tsm)-tsmRank(info(b).tsm)||
+    alphaCmp(info(a).name,info(b).name)||alphaCmp(a[3],b[3])||alphaCmp(a[2],b[2]));
+}
 
 /* ================= HELPERS (mirror bisconni_sales_app.py) ================= */
 function normName(s){
@@ -410,22 +429,11 @@ function stdFieldtime(headers,rows){
 
 /* ================= DIRECTORY / LOGIN ================= */
 function dsrDirectory(data){
+  /* Only the 30 current DSRs in USER_DIRECTORY. Legacy/baseline-only codes
+     never appear as extra people anywhere. */
   const rows=new Map();
   for(const d of SEED_DSRS) rows.set(d.code,{dsr:d.code,name:d.name,tsm:d.tsm||""});
-  const add=(code,name)=>{ if(code && !rows.has(code)) rows.set(code,{dsr:code,name:String(name||"").trim(),tsm:""});
-    else if(code && name && !rows.get(code).name) rows.get(code).name=String(name).trim(); };
-  data.universe.forEach(r=>add(r[0],r[1]));
-  data.dump.forEach(r=>add(r[1],r[2]));
-  data.kpi.forEach(r=>add(r[0],r[1]));
-  data.penetration.forEach(r=>add(r[0],r[1]));
-  data.fieldtime.forEach(r=>add(r[0],r[1]));
-  const tsmByName={};
-  data.target.forEach(r=>{ if(!(r[0] in tsmByName)) tsmByName[r[0]]=r[2]; });
-  for(const r of rows.values()) if(!r.tsm) r.tsm=tsmByName[normName(r.name)]||"";
-  const known=new Set([...rows.values()].map(r=>normName(r.name)));
-  for(const t of data.target) if(!known.has(t[0])){
-    const code="TGT-"+t[0]; rows.set(code,{dsr:code,name:t[1],tsm:t[2]}); known.add(t[0]); }
-  return [...rows.values()].sort((a,b)=>a.name.toUpperCase()<b.name.toUpperCase()?-1:1);
+  return sortDsrRows([...rows.values()]);
 }
 function normUsername(uid){ return String(uid||"").trim().toLowerCase().replace(/^@+/,""); }
 function poolForUser(u,directory){
@@ -456,7 +464,7 @@ function computeMetrics(data,directory,codes,day){
   const uniCodes=new Set(uni.map(r=>r[2]));
   const prodMtdCodes=new Set(mtd.map(r=>r[3]));
   const prodMtd=uniCodes.size?[...prodMtdCodes].filter(c=>uniCodes.has(c)).length:prodMtdCodes.size;
-  const zero=uni.filter(r=>!prodMtdCodes.has(r[2]));
+  const zero=sortShopRows(uni.filter(r=>!prodMtdCodes.has(r[2])));
   const invToday=new Set(today.map(r=>r[5])).size;
   const prodToday=new Set(today.map(r=>r[3])).size;
   const linesToday=new Set(today.map(r=>r[5]+"|"+r[9])).size;
@@ -690,7 +698,7 @@ function brandZeroPurchase(data,codes,day,brand){
   const seen=new Set(),zero=[];
   for(const r of uni){ if(seen.has(r[2])) continue; seen.add(r[2]);
     if(!bought.has(r[2])) zero.push(r); }
-  return {zero,universe:seen.size,bought:[...bought].filter(c=>seen.has(c)).length};
+  return {zero:sortShopRows(zero),universe:seen.size,bought:[...bought].filter(c=>seen.has(c)).length};
 }
 function brandZeroSummary(data,codes,day){
   const brands=new Set();
@@ -710,7 +718,7 @@ function zeroPurchaseToday(data,codes,day,brand){
   const bought=new Set(dayRows.filter(r=>!brand||r[8]===brand).map(r=>r[3]));
   const seen=new Map();
   data.universe.forEach(r=>{ if(codeSet.has(r[0])&&pjpSet.has(r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
-  const zero=[...seen.values()].filter(r=>!bought.has(r[2]));
+  const zero=sortShopRows([...seen.values()].filter(r=>!bought.has(r[2])));
   return {zero,workedPjps,universe:seen.size,
     bought:[...bought].filter(c=>seen.has(c)).length,hasData:dayRows.length>0};
 }
@@ -755,7 +763,7 @@ function distributorForDsr(data,code){
    group, so group rows sum to the pool totals. */
 function groupDetail(data,dir,codes,day,keyFn){
   const ym=day.slice(0,7), codeSet=new Set(codes);
-  const rows=dir.filter(r=>codeSet.has(r.dsr));
+  const rows=dir.filter(r=>codeSet.has(r.dsr)&&SEED_CODES.has(r.dsr));
   const nameToCode={}; rows.forEach(r=>nameToCode[normName(r.name)]=r.dsr);
   const groups=new Map();
   const grp=r=>{ const k=keyFn(r);
@@ -773,11 +781,14 @@ function groupDetail(data,dir,codes,day,keyFn){
     if(g){ g.totalCall+=r[2]||0; g.prodCall+=r[3]||0; } });
   return [...groups.values()].map(g=>{
     const prod=[...g.prodShops].filter(c=>g.uni.has(c)).length;
-    return {label:g.label,dsrs:g.dsrs,tsm:[...g.tsms].join(", "),
+    return {label:g.label,dsrs:g.dsrs,tsms:g.tsms,tsm:[...g.tsms].join(", "),
       dsrCount:g.dsrs.length,target:g.target,ach:g.ach,
       achPct:g.target?100*g.ach/g.target:0,universe:g.uni.size,prod,
+      prodPct:g.uni.size?100*prod/g.uni.size:0,
       zero:g.uni.size-prod,cp:g.totalCall?100*g.prodCall/g.totalCall:null};
-  }).sort((a,b)=>b.target-a.target);
+  }).sort((a,b)=>Math.min(...[...a.tsms].map(tsmRank),tsmRank(a.label))-
+                   Math.min(...[...b.tsms].map(tsmRank),tsmRank(b.label))||
+                   alphaCmp(a.label,b.label));
 }
 function detailTableHTML(title,rows,cols){
   const tot={target:0,ach:0,universe:0,prod:0,zero:0,dsrCount:0};
@@ -793,30 +804,28 @@ function renderDetail(dir,day){
   const el=$("detailSection"); if(!el||!user) return;
   if(user.role==="dsr"){ el.innerHTML=""; return; }
   const codes=selectedCodes();
-  let html="<h2>"+(user.admin?"TSM-wise & Distributor-wise Detail":"Distributor Details")+"</h2>";
-  if(user.admin){
-    const trows=groupDetail(DATA,dir,codes,day,r=>r.tsm||"—");
-    html+=detailTableHTML("TSM-wise Detail",trows,[
-      ["TSM",r=>esc(r.label)],
-      ["DSRs",r=>fmt(r.dsrCount,0),t=>fmt(t.dsrCount,0)],
-      ["Target CTN",r=>fmt(r.target,1),t=>fmt(t.target,1)],
-      ["Ach CTN",r=>fmt(r.ach,1),t=>fmt(t.ach,1)],
-      ["Ach %",r=>fmt(r.achPct,1)+"%",t=>t.target?fmt(100*t.ach/t.target,1)+"%":"—"],
-      ["Universe",r=>fmt(r.universe,0),t=>fmt(t.universe,0)],
-      ["Prod MTD",r=>fmt(r.prod,0),t=>fmt(t.prod,0)],
-      ["Zero Purchase",r=>fmt(r.zero,0),t=>fmt(t.zero,0)],
-      ["CP %",r=>r.cp==null?"—":fmt(r.cp,1)+"%"]]);
-  }
-  const drows=groupDetail(DATA,dir,codes,day,r=>distributorForDsr(DATA,r.dsr));
-  html+=detailTableHTML(user.admin?"Distributor-wise Detail":"Distributor Details",drows,[
-    ["Distributor",r=>esc(r.label)],
-    ["TSM",r=>esc(r.tsm)],
-    ["DSR(s)",r=>esc(r.dsrs.join(", "))],
+  let html="<h2>"+(user.admin?"TSM-wise & Distributor-wise Detail":"TSM-wise & Distributor Details")+"</h2>";
+  const trows=groupDetail(DATA,dir,codes,day,r=>r.tsm||"—");
+  html+=detailTableHTML("TSM-wise Detail",trows,[
+    ["TSM",r=>esc(r.label)],
+    ["DSRs",r=>fmt(r.dsrCount,0),t=>fmt(t.dsrCount,0)],
     ["Target CTN",r=>fmt(r.target,1),t=>fmt(t.target,1)],
     ["Ach CTN",r=>fmt(r.ach,1),t=>fmt(t.ach,1)],
     ["Ach %",r=>fmt(r.achPct,1)+"%",t=>t.target?fmt(100*t.ach/t.target,1)+"%":"—"],
     ["Universe",r=>fmt(r.universe,0),t=>fmt(t.universe,0)],
-    ["Prod MTD",r=>fmt(r.prod,0),t=>fmt(t.prod,0)],
+    ["Prod Pop",r=>fmt(r.prod,0),t=>fmt(t.prod,0)],
+    ["Prod %",r=>fmt(r.prodPct,1)+"%",t=>t.universe?fmt(100*t.prod/t.universe,1)+"%":"—"],
+    ["Zero Purchase",r=>fmt(r.zero,0),t=>fmt(t.zero,0)],
+    ["CP %",r=>r.cp==null?"—":fmt(r.cp,1)+"%"]]);
+  const drows=groupDetail(DATA,dir,codes,day,r=>distributorForDsr(DATA,r.dsr));
+  html+=detailTableHTML(user.admin?"Distributor-wise Detail":"Distributor Details",drows,[
+    ["Distributor",r=>esc(r.label)],
+    ["Target CTN",r=>fmt(r.target,1),t=>fmt(t.target,1)],
+    ["Ach CTN",r=>fmt(r.ach,1),t=>fmt(t.ach,1)],
+    ["Ach %",r=>fmt(r.achPct,1)+"%",t=>t.target?fmt(100*t.ach/t.target,1)+"%":"—"],
+    ["Universe",r=>fmt(r.universe,0),t=>fmt(t.universe,0)],
+    ["Prod Pop",r=>fmt(r.prod,0),t=>fmt(t.prod,0)],
+    ["Prod %",r=>fmt(r.prodPct,1)+"%",t=>t.universe?fmt(100*t.prod/t.universe,1)+"%":"—"],
     ["Zero Purchase",r=>fmt(r.zero,0),t=>fmt(t.zero,0)]]);
   el.innerHTML=html;
 }
@@ -833,7 +842,7 @@ function incentiveTableHTML(title,result){
     '<tr><th colspan="6">Total earned so far</th><th>'+rs(result.total)+"</th></tr></table></div>";
 }
 function dsrSummaryTableHTML(title,dir,dsrRows,day){
-  const body=dsrRows.map(r=>{
+  const body=sortDsrRows(dsrRows.filter(r=>SEED_CODES.has(r.dsr))).map(r=>{
     const inc=dsrIncentive(DATA,dir,r.dsr,day);
     const byName=n=>inc.items.find(i=>i.item===n)||{status:"—",earned:0};
     const priority=inc.items.slice(4).reduce((a,i)=>a+i.earned,0);
@@ -865,7 +874,7 @@ function renderIncentive(dir,day){
     }else{
       const seedCodes=new Set(SEED_DSRS.map(r=>r.code));
       const seedDir=dir.filter(r=>seedCodes.has(r.dsr));
-      const tsms=[...new Set(seedDir.map(r=>r.tsm).filter(Boolean))].sort();
+      const tsms=[...new Set(seedDir.map(r=>r.tsm).filter(Boolean))].sort((a,b)=>tsmRank(a)-tsmRank(b)||alphaCmp(a,b));
       const trows=tsms.map(t=>{ const inc=tsmIncentive(DATA,dir,t,day);
         return "<tr><td>"+esc(t)+"</td><td>"+seedDir.filter(r=>r.tsm===t).length+
           "</td><td><b>"+rs(inc.total)+"</b></td></tr>"; }).join("");
@@ -1025,7 +1034,7 @@ function selectedCodes(){
 }
 function refreshSelectors(keep){
   const dir=dsrDirectory(DATA);
-  const tsms=[...new Set(dir.map(r=>r.tsm).filter(Boolean))].sort();
+  const tsms=[...new Set(dir.map(r=>r.tsm).filter(Boolean))].sort((a,b)=>tsmRank(a)-tsmRank(b)||alphaCmp(a,b));
   const curT=keep?$("tsmSel").value:"All", curD=keep?$("dsrSel").value:"All";
   $("tsmSel").innerHTML=["All",...tsms].map(t=>'<option>'+esc(t)+'</option>').join("");
   $("tsmSel").value=tsms.includes(curT)?curT:"All";
@@ -1167,7 +1176,7 @@ if(typeof module!=="undefined" && module.exports)
     usernameToEmail,profileToUser,splitDatasetForUpload,assembleData,
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
-    distributorForDsr,groupDetail,DISTRIBUTOR_NAMES};
+    distributorForDsr,groupDetail,DISTRIBUTOR_NAMES,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES};
 </script>
 </body>
 </html>
