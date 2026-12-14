@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=2').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
@@ -101,6 +101,7 @@
         <div style="flex:0 0 auto"><button id="zeroModeToday" type="button">Today</button></div>
         <div style="flex:0 0 auto"><button id="zeroModeMtd" type="button">MTD</button></div>
         <div style="flex:0 0 auto"><button id="zeroDownloadBtn" type="button">⬇ Download Picture</button></div>
+        <div style="flex:1 1 auto;align-self:center"><span class="small" id="zeroDownloadStatus" role="status"></span></div>
       </div>
       <p class="small" id="zeroNote"></p>
       <div class="tblwrap"><table id="zeroTable"></table></div>
@@ -929,22 +930,98 @@ function zeroPictureCanvas(pageRows,opts,pageNo,pageCount,startNo){
   x.textAlign="left";
   return cv;
 }
+function setPicStatus(opts,text){
+  const el=opts&&opts.statusId&&typeof document!=="undefined"?document.getElementById(opts.statusId):null;
+  if(el) el.textContent=text||"";
+}
+function blobToBase64(blob){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(String(r.result).split(",")[1]||"");
+    r.onerror=()=>rej(r.error||new Error("read failed"));
+    r.readAsDataURL(blob);
+  });
+}
+/* Pure branch picker (unit-testable): bridge > share > download */
+function chooseSaveRoute(env,files){
+  if(env&&env.AndroidBridge&&typeof env.AndroidBridge.saveImage==="function") return "bridge";
+  if(env&&env.navigator&&typeof env.navigator.canShare==="function"&&
+     typeof env.navigator.share==="function"){
+    try{ if(env.navigator.canShare({files:files})) return "share"; }catch(e){}
+  }
+  return "download";
+}
 async function downloadZeroPictures(opts){
   const rows=opts.rows||[];
   if(!rows.length){ alert("No zero purchase shops to download for this selection."); return; }
   const pages=paginateZeroRows(rows,ZERO_PIC_ROWS);
   if(pages.length>10 && !confirm(rows.length+" shops = "+pages.length+
-    " pictures will download one by one. Continue?")) return;
-  for(let i=0;i<pages.length;i++){
-    const cv=zeroPictureCanvas(pages[i],opts,i+1,pages.length,i*ZERO_PIC_ROWS);
-    const blob=await new Promise(res=>cv.toBlob(res,"image/png"));
-    if(!blob) continue;
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");
-    a.href=url; a.download=opts.fileBase+"-"+(i+1)+".png";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),4000);
-    if(i<pages.length-1) await new Promise(res=>setTimeout(res,400));
+    " pictures will be saved. Continue?")){ setPicStatus(opts,"Cancelled."); return; }
+  setPicStatus(opts,"Generating "+pages.length+" picture(s)…");
+  const items=[]; // {blob,name} — generate ALL pages first
+  try{
+    for(let i=0;i<pages.length;i++){
+      const cv=zeroPictureCanvas(pages[i],opts,i+1,pages.length,i*ZERO_PIC_ROWS);
+      const blob=await new Promise(res=>cv.toBlob(res,"image/png"));
+      if(blob) items.push({blob:blob,name:opts.fileBase+"-"+(i+1)+".png"});
+    }
+  }catch(e){ /* fall through to failure handling below */ }
+  if(!items.length){
+    setPicStatus(opts,"Could not generate picture. Please try again.");
+    alert("Could not generate picture. Please try again.");
+    return;
+  }
+  const files=items.map(it=>{ try{ return new File([it.blob],it.name,{type:"image/png"}); }
+    catch(e){ return it.blob; } });
+  let route=chooseSaveRoute(typeof window!=="undefined"?window:null,files);
+  // 1) APK bridge -> gallery
+  if(route==="bridge"){
+    try{
+      setPicStatus(opts,"Saving to gallery…");
+      for(const it of items)
+        window.AndroidBridge.saveImage(await blobToBase64(it.blob),it.name);
+      setPicStatus(opts,"Saved to gallery: "+items.length+" picture(s) ✓");
+      return;
+    }catch(e){ route="download"; }
+  }
+  // 2) Web Share (Save to Files / WhatsApp / gallery apps)
+  if(route==="share"){
+    try{
+      setPicStatus(opts,"Opening share… choose Save / gallery.");
+      await navigator.share({files:files,title:opts.title||"Zero Purchase Shops"});
+      setPicStatus(opts,"Shared: "+items.length+" picture(s) ✓");
+      return;
+    }catch(e){
+      if(e&&e.name==="AbortError") setPicStatus(opts,"Share cancelled — downloading instead…");
+      else setPicStatus(opts,"Share not available — downloading instead…");
+      route="download";
+    }
+  }
+  // 3) Plain downloads, spaced so browsers don't block multiples
+  let clicked=0;
+  try{
+    for(let i=0;i<items.length;i++){
+      const url=URL.createObjectURL(items[i].blob);
+      const a=document.createElement("a");
+      a.href=url; a.download=items[i].name;
+      document.body.appendChild(a); a.click(); a.remove(); clicked++;
+      setTimeout(()=>URL.revokeObjectURL(url),8000);
+      if(i<items.length-1) await new Promise(res=>setTimeout(res,600));
+    }
+    setPicStatus(opts,"Download started: "+items.length+
+      " picture(s) — check Downloads / gallery ✓");
+    return;
+  }catch(e){ /* fall through */ }
+  // 4) Last resort: open first image, long-press to save
+  try{
+    const url=URL.createObjectURL(items[0].blob);
+    const w=window.open(url,"_blank");
+    setPicStatus(opts,w?"Picture opened — long-press it and tap Save / Download image.":
+      "Download blocked. Please allow downloads for this site and try again.");
+    if(!w) alert("Download blocked. Please allow downloads for this site and try again.");
+  }catch(e){
+    setPicStatus(opts,"Download failed. Please try again.");
+    alert("Download failed. Please try again.");
   }
 }
 let lastZeroPicture=null; // overall zero section, refreshed on every render
@@ -1034,7 +1111,8 @@ function renderBrandZero(dir,day){
       (brandZeroMode==="Today"?' class="danger"':"")+'>Today</button></div>'+
     '<div style="flex:0 0 auto"><button id="brandZeroMtd" type="button"'+
       (brandZeroMode==="MTD"?' class="danger"':"")+'>MTD</button></div>'+
-    '<div style="flex:0 0 auto"><button id="brandZeroDownload" type="button">⬇ Download Picture</button></div></div>'+
+    '<div style="flex:0 0 auto"><button id="brandZeroDownload" type="button">⬇ Download Picture</button></div>'+
+    '<div style="flex:1 1 auto;align-self:center"><span class="small" id="brandZeroDownloadStatus" role="status"></span></div></div>'+
     '<div class="row"><div><label for="brandZeroSel">Brand</label><select id="brandZeroSel">'+
     brandList.map(b=>'<option'+(b===brand?" selected":"")+">"+esc(b)+"</option>").join("")+
     "</select></div></div>";
@@ -1065,7 +1143,7 @@ function renderBrandZero(dir,day){
   const bd=$("brandZeroDownload");
   if(bd) bd.addEventListener("click",()=>{
     const label=poolLabel(dir,codes), mode=brandZeroMode==="Today"?day:"MTD";
-    downloadZeroPictures({rows:res.zero,date:day,
+    downloadZeroPictures({rows:res.zero,date:day,statusId:"brandZeroDownloadStatus",
       title:"Brand-wise Zero Purchase — "+brand+" ("+mode+")",
       subtitle:label+" · "+res.zero.length+" zero purchase shops · "+day,
       fileBase:"zero-purchase-"+picSlug(brand)+"-"+mode.toLowerCase()+"-"+picSlug(label)});
@@ -1084,7 +1162,7 @@ function renderZeroSection(dir,day,mtdZero){
       ") with no purchase that day. Universe in worked PJPs: "+res.universe+
       " · productive: "+res.bought+".":
       "No sales/route data for this date for the selected pool.";
-    lastZeroPicture={rows:res.zero,date:day,
+    lastZeroPicture={rows:res.zero,date:day,statusId:"zeroDownloadStatus",
       title:"Zero Purchase Shops — "+day,
       subtitle:label+" · "+res.zero.length+" zero purchase shops · "+day,
       fileBase:"zero-purchase-today-"+picSlug(label)};
@@ -1097,7 +1175,7 @@ function renderZeroSection(dir,day,mtdZero){
     $("zeroTitle").textContent="Zero purchase shops MTD ("+mtdZero.length+")";
     $("zeroNote").textContent="Universe shops with no purchase month-to-date. "+
       "Tap the Zero Purchase MTD card or the Today button for that day's zero shops.";
-    lastZeroPicture={rows:mtdZero,date:day,
+    lastZeroPicture={rows:mtdZero,date:day,statusId:"zeroDownloadStatus",
       title:"Zero Purchase Shops MTD",
       subtitle:label+" · "+mtdZero.length+" zero purchase shops · up to "+day,
       fileBase:"zero-purchase-mtd-"+picSlug(label)};
@@ -1333,7 +1411,7 @@ if(typeof module!=="undefined" && module.exports)
     usernameToEmail,profileToUser,splitDatasetForUpload,assembleData,
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
-    paginateZeroRows,poolLabel,picSlug,ZERO_PIC_ROWS,distributorForDsr,groupDetail,DISTRIBUTOR_NAMES,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES};
+    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,groupDetail,DISTRIBUTOR_NAMES,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES};
 </script>
 </body>
 </html>
