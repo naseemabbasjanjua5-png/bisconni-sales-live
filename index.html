@@ -739,32 +739,89 @@ function brandZeroSummary(data,codes,day){
     return {brand:b,zero:z.zero.length,universe:z.universe,bought:z.bought};
   }).sort((a,b)=>b.zero-a.zero);
 }
-/* Zero purchase on a single day, within PJPs worked that day */
-function zeroPurchaseToday(data,codes,day,brand){
+/* ---- "Today" zero purchase = TODAY's section ----
+   Morning problem: data runs to yesterday, so the max dump date is
+   yesterday's section. When the pool has no dump rows on the chosen
+   day yet, infer each DSR's section for that weekday from the most
+   recent earlier same-weekday date he worked (Tue 15 Dec -> Tue 8 Dec
+   PJPs); zero shops are then that section's universe shops with no
+   purchase MTD. Days with data keep the original worked-PJP logic. */
+const WEEKDAY_NAMES=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function weekdayOf(iso){ const [y,m,d]=String(iso||"").split("-").map(Number);
+  return (y&&m&&d)?new Date(Date.UTC(y,m-1,d)).getUTCDay():-1; }
+function weekdayName(iso){ return WEEKDAY_NAMES[weekdayOf(iso)]||""; }
+function todaySection(data,codes,day){
   const codeSet=new Set(codes);
   const dayRows=data.dump.filter(r=>codeSet.has(r[1])&&r[0]===day);
-  const workedPjps=[...new Set(dayRows.map(r=>r[6]).filter(Boolean))];
-  const pjpSet=new Set(workedPjps);
-  const bought=new Set(dayRows.filter(r=>!brand||canonBrand(r[8])===canonBrand(brand)).map(r=>r[3]));
+  if(dayRows.length){
+    const workedPjps=[...new Set(dayRows.map(r=>r[6]).filter(Boolean))];
+    const pjpSet=new Set(workedPjps);
+    const seen=new Map();
+    data.universe.forEach(r=>{ if(codeSet.has(r[0])&&pjpSet.has(r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
+    return {dayRows,workedPjps,seen,hasData:true,inferred:false,inferredFrom:[]};
+  }
+  /* No rows that day: per DSR, PJPs from his most recent same-weekday. */
+  const wd=weekdayOf(day), sectionKeys=new Set(), workedPjps=[], inferredFrom=[];
+  for(const code of codes){
+    let best="";
+    for(const r of data.dump)
+      if(r[1]===code&&r[0]<day&&weekdayOf(r[0])===wd&&r[0]>best) best=r[0];
+    if(!best) continue;
+    if(!inferredFrom.includes(best)) inferredFrom.push(best);
+    for(const r of data.dump){
+      if(r[1]!==code||r[0]!==best||!r[6]||/^un ?planned/i.test(r[6])) continue;
+      sectionKeys.add(code+"|"+r[6]);
+      if(!workedPjps.includes(r[6])) workedPjps.push(r[6]);
+    }
+  }
   const seen=new Map();
-  data.universe.forEach(r=>{ if(codeSet.has(r[0])&&pjpSet.has(r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
-  const zero=sortShopRows([...seen.values()].filter(r=>!bought.has(r[2])));
-  return {zero,workedPjps,universe:seen.size,
-    bought:[...bought].filter(c=>seen.has(c)).length,hasData:dayRows.length>0};
+  data.universe.forEach(r=>{ if(sectionKeys.has(r[0]+"|"+r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
+  return {dayRows,workedPjps,seen,hasData:false,
+    inferred:sectionKeys.size>0,inferredFrom:inferredFrom.sort()};
+}
+function sectionLabel(res,day){
+  const pjps=res.workedPjps.length<=6?res.workedPjps.join(", ")
+    :res.workedPjps.slice(0,6).join(", ")+" … (+"+(res.workedPjps.length-6)+" more PJPs)";
+  return "Today's Section — "+weekdayName(day)+" "+day+" ("+pjps+")";
+}
+function inferredNote(res,day){
+  return "Section inferred from last "+weekdayName(day)+
+    (res.inferredFrom.length?" ("+res.inferredFrom.join(", ")+")":"")+
+    " route — "+day+" sales are not in the data yet.";
+}
+/* Zero purchase on a single day, within PJPs worked that day; when the
+   day has no data yet, within today's inferred section, MTD basis. */
+function zeroPurchaseToday(data,codes,day,brand){
+  const codeSet=new Set(codes);
+  const sec=todaySection(data,codes,day);
+  let bought;
+  if(sec.inferred){
+    const ym=day.slice(0,7);
+    bought=new Set(data.dump.filter(r=>codeSet.has(r[1])&&
+      (!brand||canonBrand(r[8])===canonBrand(brand))&&
+      r[0].slice(0,7)===ym&&r[0]<=day).map(r=>r[3]));
+  }else{
+    bought=new Set(sec.dayRows.filter(r=>!brand||canonBrand(r[8])===canonBrand(brand)).map(r=>r[3]));
+  }
+  const zero=sortShopRows([...sec.seen.values()].filter(r=>!bought.has(r[2])));
+  return {zero,workedPjps:sec.workedPjps,universe:sec.seen.size,
+    bought:[...bought].filter(c=>sec.seen.has(c)).length,
+    hasData:sec.hasData,inferred:sec.inferred,inferredFrom:sec.inferredFrom};
 }
 function brandZeroSummaryToday(data,codes,day){
   const codeSet=new Set(codes);
-  const dayRows=data.dump.filter(r=>codeSet.has(r[1])&&r[0]===day);
-  const pjpSet=new Set(dayRows.map(r=>r[6]).filter(Boolean));
-  const seen=new Map();
-  data.universe.forEach(r=>{ if(codeSet.has(r[0])&&pjpSet.has(r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
+  const sec=todaySection(data,codes,day);
   const brands=new Set();
   data.dump.forEach(r=>{ if(r[8]) brands.add(canonBrand(r[8])); });
   data.target.forEach(r=>{ if(r[3]) brands.add(canonBrand(r[3])); });
+  const ym=day.slice(0,7);
   return [...brands].sort().map(b=>{
-    const bought=new Set(dayRows.filter(r=>canonBrand(r[8])===b).map(r=>r[3]));
-    const boughtIn=[...bought].filter(c=>seen.has(c)).length;
-    return {brand:b,zero:seen.size-boughtIn,universe:seen.size,bought:boughtIn};
+    const src=sec.inferred
+      ?data.dump.filter(r=>codeSet.has(r[1])&&r[0].slice(0,7)===ym&&r[0]<=day)
+      :sec.dayRows;
+    const bought=new Set(src.filter(r=>canonBrand(r[8])===b).map(r=>r[3]));
+    const boughtIn=[...bought].filter(c=>sec.seen.has(c)).length;
+    return {brand:b,zero:sec.seen.size-boughtIn,universe:sec.seen.size,bought:boughtIn};
   }).sort((a,b)=>b.zero-a.zero);
 }
 
@@ -1028,6 +1085,7 @@ let lastZeroPicture=null; // overall zero section, refreshed on every render
 
 /* ================= INCENTIVE / BRAND-ZERO UI ================= */
 let zeroMode="MTD";   // overall Zero Purchase: "MTD" | "Today"
+let daySelTouched=false; // user picked a dashboard date himself
 let brandZeroMode="MTD"; // Brand-wise Zero Purchase own toggle, default MTD
 function incentiveTableHTML(title,result){
   const rows=result.items.map(i=>"<tr><td>"+esc(i.item)+"</td><td>"+esc(i.criteria)+
@@ -1105,7 +1163,9 @@ function renderBrandZero(dir,day){
   const res=brandZeroMode==="Today"?zeroPurchaseToday(DATA,codes,day,brand)
                               :brandZeroPurchase(DATA,codes,day,brand);
   const cap=500,shown=res.zero.slice(0,cap);
-  let html="<h2>Brand-wise Zero Purchase Shops ("+(brandZeroMode==="Today"?day:"MTD")+")</h2>"+
+  const todayLbl=brandZeroMode==="Today"&&res.inferred
+    ?"Today's Section — "+weekdayName(day)+" "+day:day;
+  let html="<h2>Brand-wise Zero Purchase Shops ("+(brandZeroMode==="Today"?todayLbl:"MTD")+")</h2>"+
     '<div class="row" style="margin:8px 0">'+
     '<div style="flex:0 0 auto"><button id="brandZeroToday" type="button"'+
       (brandZeroMode==="Today"?' class="danger"':"")+'>Today</button></div>'+
@@ -1116,13 +1176,19 @@ function renderBrandZero(dir,day){
     '<div class="row"><div><label for="brandZeroSel">Brand</label><select id="brandZeroSel">'+
     brandList.map(b=>'<option'+(b===brand?" selected":"")+">"+esc(b)+"</option>").join("")+
     "</select></div></div>";
-  if(brandZeroMode==="Today"&&!res.hasData){
+  if(brandZeroMode==="Today"&&!res.hasData&&!res.inferred){
     html+='<p class="small">No sales/route data for this date for the selected pool.</p>';
   }else{
+    if(brandZeroMode==="Today"&&res.inferred)
+      html+='<p class="small">'+esc(sectionLabel(res,day))+
+        " · shops with no "+esc(brand)+" purchase MTD. "+esc(inferredNote(res,day))+"</p>";
     html+='<p class="small"><b>'+esc(brand)+"</b>: "+fmt(res.zero.length,0)+
       " zero purchase shops out of "+fmt(res.universe,0)+
-      (brandZeroMode==="Today"?" universe shops in worked PJPs ("+res.workedPjps.length+" PJPs)":" universe shops")+
-      " · bought: "+fmt(res.bought,0)+
+      (brandZeroMode==="Today"
+        ?(res.inferred?" universe shops in today's section ("+res.workedPjps.length+" PJPs)"
+                      :" universe shops in worked PJPs ("+res.workedPjps.length+" PJPs)")
+        :" universe shops")+
+      (brandZeroMode==="Today"&&res.inferred?" · bought MTD: ":" · bought: ")+fmt(res.bought,0)+
       (res.zero.length>cap?" · showing first "+cap+" rows":"")+"</p>";
     html+='<div class="tblwrap"><table><tr><th>Shop Name</th><th>Code</th><th>PJP</th>'+
       "<th>Channel</th><th>Town</th><th>DSR</th></tr>"+
@@ -1130,7 +1196,7 @@ function renderBrandZero(dir,day){
         "</td><td>"+esc(r[5])+"</td><td>"+esc(r[6])+"</td><td>"+esc(r[1])+"</td></tr>").join("")+
       "</table></div>";
   }
-  html+="<h3>Zero purchase count by brand ("+(brandZeroMode==="Today"?day:"MTD")+")</h3>"+
+  html+="<h3>Zero purchase count by brand ("+(brandZeroMode==="Today"?todayLbl:"MTD")+")</h3>"+
     '<div class="tblwrap"><table><tr><th>Brand</th><th>Zero Purchase</th><th>Bought</th><th>Universe</th></tr>'+
     summary.map(s=>"<tr><td>"+esc(s.brand)+"</td><td>"+fmt(s.zero,0)+"</td><td>"+
       fmt(s.bought,0)+"</td><td>"+fmt(s.universe,0)+"</td></tr>").join("")+"</table></div>";
@@ -1142,11 +1208,15 @@ function renderBrandZero(dir,day){
   if(bm) bm.addEventListener("click",()=>{ brandZeroMode="MTD"; renderBrandZero(dir,day); });
   const bd=$("brandZeroDownload");
   if(bd) bd.addEventListener("click",()=>{
-    const label=poolLabel(dir,codes), mode=brandZeroMode==="Today"?day:"MTD";
+    const label=poolLabel(dir,codes);
+    const inferred=brandZeroMode==="Today"&&res.inferred;
+    const mode=brandZeroMode==="Today"?(inferred?todayLbl:day):"MTD";
     downloadZeroPictures({rows:res.zero,date:day,statusId:"brandZeroDownloadStatus",
       title:"Brand-wise Zero Purchase — "+brand+" ("+mode+")",
-      subtitle:label+" · "+res.zero.length+" zero purchase shops · "+day,
-      fileBase:"zero-purchase-"+picSlug(brand)+"-"+mode.toLowerCase()+"-"+picSlug(label)});
+      subtitle:label+" · "+res.zero.length+" zero purchase shops · "+
+        (inferred?sectionLabel(res,day)+" · no "+brand+" purchase MTD":day),
+      fileBase:"zero-purchase-"+picSlug(brand)+"-"+
+        (brandZeroMode==="Today"?(inferred?"today-section":"today"):"mtd")+"-"+picSlug(label)});
   });
 }
 function renderZeroSection(dir,day,mtdZero){
@@ -1156,16 +1226,25 @@ function renderZeroSection(dir,day,mtdZero){
   $("zeroModeMtd").classList.toggle("danger",zeroMode==="MTD");
   if(zeroMode==="Today"){
     const res=zeroPurchaseToday(DATA,codes,day,null);
-    $("zeroTitle").textContent="Zero Purchase Shops — "+day+" ("+res.zero.length+")";
-    $("zeroNote").textContent=res.hasData?
+    $("zeroTitle").textContent=res.inferred?
+      "Zero Purchase Shops — Today's Section — "+weekdayName(day)+" "+day+" ("+res.zero.length+")":
+      "Zero Purchase Shops — "+day+" ("+res.zero.length+")";
+    $("zeroNote").textContent=res.inferred?
+      sectionLabel(res,day)+" · shops with no purchase MTD. "+
+      "Universe in today's section: "+res.universe+
+      " · bought MTD: "+res.bought+". "+inferredNote(res,day):
+      res.hasData?
       "Shops in the PJPs worked on "+day+" ("+res.workedPjps.join(", ")+
       ") with no purchase that day. Universe in worked PJPs: "+res.universe+
       " · productive: "+res.bought+".":
       "No sales/route data for this date for the selected pool.";
     lastZeroPicture={rows:res.zero,date:day,statusId:"zeroDownloadStatus",
-      title:"Zero Purchase Shops — "+day,
-      subtitle:label+" · "+res.zero.length+" zero purchase shops · "+day,
-      fileBase:"zero-purchase-today-"+picSlug(label)};
+      title:res.inferred?
+        "Zero Purchase Shops — Today's Section — "+weekdayName(day)+" "+day:
+        "Zero Purchase Shops — "+day,
+      subtitle:label+" · "+res.zero.length+" zero purchase shops · "+
+        (res.inferred?sectionLabel(res,day)+" · no purchase MTD":day),
+      fileBase:"zero-purchase-"+(res.inferred?"today-section":"today")+"-"+picSlug(label)};
     const cap=500;
     $("zeroTable").innerHTML="<tr><th>Shop Name</th><th>Code</th><th>PJP</th><th>Channel</th><th>Town</th><th>DSR</th></tr>"+
       res.zero.slice(0,cap).map(r=>"<tr><td>"+esc(r[3])+"</td><td>"+esc(r[2])+"</td><td>"+
@@ -1269,6 +1348,7 @@ function refreshSelectors(keep){
     pool.map(r=>'<option value="'+esc(r.dsr)+'">'+esc(r.dsr+" - "+r.name)+'</option>').join("");
   $("dsrSel").value=pool.some(r=>r.dsr===curD)?curD:"All";
   const maxDate=DATA.dump.reduce((a,r)=>r[0]>a?r[0]:a,"");
+  if(!keep) daySelTouched=false;
   if(maxDate && (!keep || !$("daySel").value)) $("daySel").value=maxDate;
   if(!$("daySel").value) $("daySel").value=toISODate(new Date());
 }
@@ -1276,6 +1356,11 @@ function render(){
   if(!user) return;
   refreshSelectors(true);
   const day=$("daySel").value||toISODate(new Date());
+  /* Today zero follows the real calendar day, not the last data day:
+     untouched date picker + data to yesterday -> today (inferred
+     section). A date the user picked himself is used as-is. */
+  const realToday=toISODate(new Date());
+  const zeroDay=(!daySelTouched&&realToday>day)?realToday:day;
   const dir=dsrDirectory(DATA);
   const {m,zero,brandRows}=computeMetrics(DATA,dir,selectedCodes(),day);
   $("headSub").textContent=user.name+"  |  data up to "+day;
@@ -1302,7 +1387,7 @@ function render(){
   if(!DATA.penetration.length) notes.push("Strike Rate % needs the Penetration Report.");
   if(!DATA.fieldtime.length) notes.push("Field Time needs the In Field Time file (Reports > Visits Reports).");
   $("cardNote").textContent=notes.join(" ");
-  renderZeroSection(dir,day,zero);
+  renderZeroSection(dir,zeroDay,zero);
   const zc=$("zeroCard");
   if(zc) zc.addEventListener("click",()=>{ zeroMode="Today"; render();
     $("zeroSection").open=true;
@@ -1320,7 +1405,7 @@ function render(){
       :'<tr><td colspan="8">No brand target data yet — upload the Target FMO file.</td></tr>');
   renderDetail(dir,day);
   renderIncentive(dir,day);
-  renderBrandZero(dir,day);
+  renderBrandZero(dir,zeroDay);
 }
 function buildUploads(){
   $("uploads").innerHTML=FILE_DEFS.map(([k,label])=>
@@ -1401,7 +1486,7 @@ function init(){
     if(lastZeroPicture) downloadZeroPictures(lastZeroPicture); });
   $("tsmSel").addEventListener("change",()=>{ refreshSelectors(true); $("dsrSel").value="All"; render(); });
   $("dsrSel").addEventListener("change",render);
-  $("daySel").addEventListener("change",render);
+  $("daySel").addEventListener("change",()=>{ daySelTouched=true; render(); });
 }
 if(typeof document!=="undefined") init();
 if(typeof module!=="undefined" && module.exports)
@@ -1411,6 +1496,7 @@ if(typeof module!=="undefined" && module.exports)
     usernameToEmail,profileToUser,splitDatasetForUpload,assembleData,
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
+    todaySection,weekdayName,sectionLabel,
     paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,groupDetail,DISTRIBUTOR_NAMES,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES};
 </script>
 </body>
