@@ -739,17 +739,26 @@ function brandZeroSummary(data,codes,day){
     return {brand:b,zero:z.zero.length,universe:z.universe,bought:z.bought};
   }).sort((a,b)=>b.zero-a.zero);
 }
-/* ---- "Today" zero purchase = TODAY's section ----
-   Morning problem: data runs to yesterday, so the max dump date is
-   yesterday's section. When the pool has no dump rows on the chosen
-   day yet, infer each DSR's section for that weekday from the most
-   recent earlier same-weekday date he worked (Tue 15 Dec -> Tue 8 Dec
-   PJPs); zero shops are then that section's universe shops with no
-   purchase MTD. Days with data keep the original worked-PJP logic. */
+/* ---- "Today" zero purchase = today's BOOKING section ----
+   Dump PJP day is the EXECUTION day; the DSR books today for the NEXT
+   working day's execution section. Morning problem: data runs to
+   yesterday, so when the pool has no dump rows on the chosen day yet,
+   target section = next working day (skip Friday: Thu booking -> Sat
+   execution), inferred per DSR from the most recent earlier date with
+   the execution day's weekday (Tue 15 Dec booking -> Wed 16 execution
+   -> Wed 9 Dec PJPs); zero shops are that section's universe shops
+   with no purchase MTD. Days with data keep original worked-PJP logic. */
 const WEEKDAY_NAMES=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 function weekdayOf(iso){ const [y,m,d]=String(iso||"").split("-").map(Number);
   return (y&&m&&d)?new Date(Date.UTC(y,m-1,d)).getUTCDay():-1; }
 function weekdayName(iso){ return WEEKDAY_NAMES[weekdayOf(iso)]||""; }
+function addDaysISO(iso,n){ const [y,m,d]=String(iso||"").split("-").map(Number);
+  if(!(y&&m&&d)) return iso;
+  return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10); }
+/* Next working day after iso; Friday is the weekly off day. */
+function nextWorkingDay(iso){ let d=addDaysISO(iso,1);
+  while(weekdayOf(d)===5) d=addDaysISO(d,1);
+  return d; }
 function todaySection(data,codes,day){
   const codeSet=new Set(codes);
   const dayRows=data.dump.filter(r=>codeSet.has(r[1])&&r[0]===day);
@@ -758,14 +767,17 @@ function todaySection(data,codes,day){
     const pjpSet=new Set(workedPjps);
     const seen=new Map();
     data.universe.forEach(r=>{ if(codeSet.has(r[0])&&pjpSet.has(r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
-    return {dayRows,workedPjps,seen,hasData:true,inferred:false,inferredFrom:[]};
+    return {dayRows,workedPjps,seen,hasData:true,inferred:false,inferredFrom:[],
+      executionDay:day};
   }
-  /* No rows that day: per DSR, PJPs from his most recent same-weekday. */
-  const wd=weekdayOf(day), sectionKeys=new Set(), workedPjps=[], inferredFrom=[];
+  /* No rows that day (booking day): execution = next working day;
+     per DSR, PJPs from his most recent date with execution weekday. */
+  const executionDay=nextWorkingDay(day);
+  const wd=weekdayOf(executionDay), sectionKeys=new Set(), workedPjps=[], inferredFrom=[];
   for(const code of codes){
     let best="";
     for(const r of data.dump)
-      if(r[1]===code&&r[0]<day&&weekdayOf(r[0])===wd&&r[0]>best) best=r[0];
+      if(r[1]===code&&r[0]<executionDay&&weekdayOf(r[0])===wd&&r[0]>best) best=r[0];
     if(!best) continue;
     if(!inferredFrom.includes(best)) inferredFrom.push(best);
     for(const r of data.dump){
@@ -776,21 +788,31 @@ function todaySection(data,codes,day){
   }
   const seen=new Map();
   data.universe.forEach(r=>{ if(sectionKeys.has(r[0]+"|"+r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
-  return {dayRows,workedPjps,seen,hasData:false,
+  return {dayRows,workedPjps,seen,hasData:false,executionDay,
     inferred:sectionKeys.size>0,inferredFrom:inferredFrom.sort()};
 }
 function sectionLabel(res,day){
   const pjps=res.workedPjps.length<=6?res.workedPjps.join(", ")
     :res.workedPjps.slice(0,6).join(", ")+" … (+"+(res.workedPjps.length-6)+" more PJPs)";
-  return "Today's Section — "+weekdayName(day)+" "+day+" ("+pjps+")";
+  const ex=res.executionDay||nextWorkingDay(day);
+  return "Today's Booking Section — "+weekdayName(day)+" "+day+
+    " · Execution "+weekdayName(ex)+" "+ex+" ("+pjps+")";
 }
 function inferredNote(res,day){
-  return "Section inferred from last "+weekdayName(day)+
+  const ex=res.executionDay||nextWorkingDay(day);
+  return "Execution section inferred from last "+weekdayName(ex)+
     (res.inferredFrom.length?" ("+res.inferredFrom.join(", ")+")":"")+
-    " route — "+day+" sales are not in the data yet.";
+    " route — booking "+weekdayName(day)+" for "+weekdayName(ex)+
+    " execution; "+day+" sales are not in the data yet.";
+}
+function bookingLabel(res,day){
+  const ex=res.executionDay||nextWorkingDay(day);
+  return "Today's Booking Section — "+weekdayName(day)+" "+day+
+    " · Execution "+weekdayName(ex)+" "+ex;
 }
 /* Zero purchase on a single day, within PJPs worked that day; when the
-   day has no data yet, within today's inferred section, MTD basis. */
+   day has no data yet, within today's booking (next working day
+   execution) section, MTD basis. */
 function zeroPurchaseToday(data,codes,day,brand){
   const codeSet=new Set(codes);
   const sec=todaySection(data,codes,day);
@@ -806,7 +828,8 @@ function zeroPurchaseToday(data,codes,day,brand){
   const zero=sortShopRows([...sec.seen.values()].filter(r=>!bought.has(r[2])));
   return {zero,workedPjps:sec.workedPjps,universe:sec.seen.size,
     bought:[...bought].filter(c=>sec.seen.has(c)).length,
-    hasData:sec.hasData,inferred:sec.inferred,inferredFrom:sec.inferredFrom};
+    hasData:sec.hasData,inferred:sec.inferred,inferredFrom:sec.inferredFrom,
+    executionDay:sec.executionDay};
 }
 function brandZeroSummaryToday(data,codes,day){
   const codeSet=new Set(codes);
@@ -1164,7 +1187,7 @@ function renderBrandZero(dir,day){
                               :brandZeroPurchase(DATA,codes,day,brand);
   const cap=500,shown=res.zero.slice(0,cap);
   const todayLbl=brandZeroMode==="Today"&&res.inferred
-    ?"Today's Section — "+weekdayName(day)+" "+day:day;
+    ?bookingLabel(res,day):day;
   let html="<h2>Brand-wise Zero Purchase Shops ("+(brandZeroMode==="Today"?todayLbl:"MTD")+")</h2>"+
     '<div class="row" style="margin:8px 0">'+
     '<div style="flex:0 0 auto"><button id="brandZeroToday" type="button"'+
@@ -1185,7 +1208,7 @@ function renderBrandZero(dir,day){
     html+='<p class="small"><b>'+esc(brand)+"</b>: "+fmt(res.zero.length,0)+
       " zero purchase shops out of "+fmt(res.universe,0)+
       (brandZeroMode==="Today"
-        ?(res.inferred?" universe shops in today's section ("+res.workedPjps.length+" PJPs)"
+        ?(res.inferred?" universe shops in today's booking section ("+res.workedPjps.length+" PJPs)"
                       :" universe shops in worked PJPs ("+res.workedPjps.length+" PJPs)")
         :" universe shops")+
       (brandZeroMode==="Today"&&res.inferred?" · bought MTD: ":" · bought: ")+fmt(res.bought,0)+
@@ -1216,7 +1239,7 @@ function renderBrandZero(dir,day){
       subtitle:label+" · "+res.zero.length+" zero purchase shops · "+
         (inferred?sectionLabel(res,day)+" · no "+brand+" purchase MTD":day),
       fileBase:"zero-purchase-"+picSlug(brand)+"-"+
-        (brandZeroMode==="Today"?(inferred?"today-section":"today"):"mtd")+"-"+picSlug(label)});
+        (brandZeroMode==="Today"?(inferred?"booking-section":"today"):"mtd")+"-"+picSlug(label)});
   });
 }
 function renderZeroSection(dir,day,mtdZero){
@@ -1227,11 +1250,11 @@ function renderZeroSection(dir,day,mtdZero){
   if(zeroMode==="Today"){
     const res=zeroPurchaseToday(DATA,codes,day,null);
     $("zeroTitle").textContent=res.inferred?
-      "Zero Purchase Shops — Today's Section — "+weekdayName(day)+" "+day+" ("+res.zero.length+")":
+      "Zero Purchase Shops — "+bookingLabel(res,day)+" ("+res.zero.length+")":
       "Zero Purchase Shops — "+day+" ("+res.zero.length+")";
     $("zeroNote").textContent=res.inferred?
       sectionLabel(res,day)+" · shops with no purchase MTD. "+
-      "Universe in today's section: "+res.universe+
+      "Universe in today's booking section: "+res.universe+
       " · bought MTD: "+res.bought+". "+inferredNote(res,day):
       res.hasData?
       "Shops in the PJPs worked on "+day+" ("+res.workedPjps.join(", ")+
@@ -1240,11 +1263,11 @@ function renderZeroSection(dir,day,mtdZero){
       "No sales/route data for this date for the selected pool.";
     lastZeroPicture={rows:res.zero,date:day,statusId:"zeroDownloadStatus",
       title:res.inferred?
-        "Zero Purchase Shops — Today's Section — "+weekdayName(day)+" "+day:
+        "Zero Purchase Shops — "+bookingLabel(res,day):
         "Zero Purchase Shops — "+day,
       subtitle:label+" · "+res.zero.length+" zero purchase shops · "+
         (res.inferred?sectionLabel(res,day)+" · no purchase MTD":day),
-      fileBase:"zero-purchase-"+(res.inferred?"today-section":"today")+"-"+picSlug(label)};
+      fileBase:"zero-purchase-"+(res.inferred?"booking-section":"today")+"-"+picSlug(label)};
     const cap=500;
     $("zeroTable").innerHTML="<tr><th>Shop Name</th><th>Code</th><th>PJP</th><th>Channel</th><th>Town</th><th>DSR</th></tr>"+
       res.zero.slice(0,cap).map(r=>"<tr><td>"+esc(r[3])+"</td><td>"+esc(r[2])+"</td><td>"+
@@ -1357,7 +1380,7 @@ function render(){
   refreshSelectors(true);
   const day=$("daySel").value||toISODate(new Date());
   /* Today zero follows the real calendar day, not the last data day:
-     untouched date picker + data to yesterday -> today (inferred
+     untouched date picker + data to yesterday -> today (booking
      section). A date the user picked himself is used as-is. */
   const realToday=toISODate(new Date());
   const zeroDay=(!daySelTouched&&realToday>day)?realToday:day;
@@ -1496,7 +1519,7 @@ if(typeof module!=="undefined" && module.exports)
     usernameToEmail,profileToUser,splitDatasetForUpload,assembleData,
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
-    todaySection,weekdayName,sectionLabel,
+    todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,
     paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,groupDetail,DISTRIBUTOR_NAMES,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES};
 </script>
 </body>
