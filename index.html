@@ -858,7 +858,10 @@ function distributorForDsr(data,code){
 }
 /* Aggregate Target/Ach/Universe/Prod/Zero/CP for groups of DSR codes.
    keyFn(dirRow) -> group label. Universe/Prod are unique-shop sets per
-   group, so group rows sum to the pool totals. */
+   group, so group rows sum to the pool totals. Prod is credited to the
+   shop's universe-owner group (a shop bought via another DSR in the pool
+   is still productive for its owner), matching the zero-purchase list,
+   so TSM / distributor / DSR tables all total the same Prod/Zero. */
 function groupDetail(data,dir,codes,day,keyFn){
   const ym=day.slice(0,7), codeSet=new Set(codes);
   const rows=dir.filter(r=>codeSet.has(r.dsr)&&SEED_CODES.has(r.dsr));
@@ -872,14 +875,16 @@ function groupDetail(data,dir,codes,day,keyFn){
   rows.forEach(r=>{ const g=byCode[r.dsr]; g.dsrs.push(r.name); if(r.tsm) g.tsms.add(r.tsm); });
   data.target.forEach(r=>{ const c=nameToCode[r[0]];
     if(c && byCode[c]) byCode[c].target+=r[4]||0; });
+  const poolBought=new Set();
   data.dump.forEach(r=>{ const g=byCode[r[1]];
     if(g && r[0].slice(0,7)===ym && r[0]<=day){ g.ach+=r[10]||0; g.prodShops.add(r[3]);
+      if(r[3]) poolBought.add(r[3]);
       g.invoices.add(r[5]); g.lines.add(r[5]+"|"+r[9]); } });
   data.universe.forEach(r=>{ const g=byCode[r[0]]; if(g) g.uni.add(r[2]); });
   data.kpi.forEach(r=>{ const g=byCode[r[0]];
     if(g){ g.totalCall+=r[2]||0; g.prodCall+=r[3]||0; } });
   return [...groups.values()].map(g=>{
-    const prod=[...g.prodShops].filter(c=>g.uni.has(c)).length;
+    const prod=[...g.uni].filter(c=>poolBought.has(c)).length;
     return {label:g.label,dsrs:g.dsrs,tsms:g.tsms,tsm:[...g.tsms].join(", "),
       dsrCount:g.dsrs.length,target:g.target,ach:g.ach,
       achPct:g.target?100*g.ach/g.target:0,universe:g.uni.size,prod,
@@ -906,7 +911,7 @@ function renderDetail(dir,day){
   const el=$("detailSection"); if(!el||!user) return;
   if(user.role==="dsr"){ el.innerHTML=""; return; }
   const codes=selectedCodes();
-  let html="<h2>"+(user.admin?"TSM-wise & Distributor-wise Detail":"TSM-wise & Distributor Details")+"</h2>";
+  let html="<h2>"+(user.admin?"TSM-wise, Distributor-wise & DSR-wise Detail":"TSM-wise, Distributor & DSR Details")+"</h2>";
   const trows=groupDetail(DATA,dir,codes,day,r=>r.tsm||"—");
   html+=detailTableHTML("TSM-wise Detail",trows,[
     ["TSM",r=>esc(r.label)],
@@ -925,6 +930,23 @@ function renderDetail(dir,day){
   const drows=groupDetail(DATA,dir,codes,day,r=>distributorForDsr(DATA,r.dsr));
   html+=detailTableHTML(user.admin?"Distributor-wise Detail":"Distributor Details",drows,[
     ["Distributor",r=>esc(r.label)],
+    ["Target CTN",r=>fmt(r.target,1),t=>fmt(t.target,1)],
+    ["Ach CTN",r=>fmt(r.ach,1),t=>fmt(t.ach,1)],
+    ["Ach %",r=>fmt(r.achPct,1)+"%",t=>t.target?fmt(100*t.ach/t.target,1)+"%":"—"],
+    ["Universe",r=>fmt(r.universe,0),t=>fmt(t.universe,0)],
+    ["Prod Pop",r=>fmt(r.prod,0),t=>fmt(t.prod,0)],
+    ["Prod %",r=>fmt(r.prodPct,1)+"%",t=>t.universe?fmt(100*t.prod/t.universe,1)+"%":"—"],
+    ["Zero Purchase",r=>fmt(r.zero,0),t=>fmt(t.zero,0)],
+    ["CP %",r=>r.cp==null?"—":fmt(r.cp,1)+"%",
+      t=>t.totalCall?fmt(100*t.prodCall/t.totalCall,1)+"%":"—"],
+    ["LPPC",r=>r.lppc==null?"—":fmt(r.lppc,2),
+      t=>t.invoices?fmt(t.lines/t.invoices,2):"—"]]);
+  /* DSR-wise: same columns/style; groupDetail sorts by TSM similarity
+     (Naseem, Sufian, Ali, Irfan) then DSR name. Scope = selectedCodes(),
+     so Admin All/TSM/DSR and TSM own-team selector all apply. */
+  const srows=groupDetail(DATA,dir,codes,day,r=>r.name);
+  html+=detailTableHTML("DSR-wise Detail",srows,[
+    ["DSR Name",r=>esc(r.label)],
     ["Target CTN",r=>fmt(r.target,1),t=>fmt(t.target,1)],
     ["Ach CTN",r=>fmt(r.ach,1),t=>fmt(t.ach,1)],
     ["Ach %",r=>fmt(r.achPct,1)+"%",t=>t.target?fmt(100*t.ach/t.target,1)+"%":"—"],
