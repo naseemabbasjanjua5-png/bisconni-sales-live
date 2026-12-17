@@ -106,8 +106,10 @@
   #dashTitle,#tsmDetail,#distributorDetail,#dsrDetail,#brandSection,#zeroSection,
   #incentiveSection,#brandZeroSection,#liveLocationSection{scroll-margin-top:14px}
   /* Admin-only DSR live location (real OpenStreetMap via Leaflet) */
-  #liveMap{height:52vh;min-height:340px;border-radius:12px;overflow:hidden;background:#e8e3d8;z-index:0}
-  #liveMap .leaflet-pane{z-index:1}#liveMap .leaflet-top,#liveMap .leaflet-bottom{z-index:2}
+  #liveMap,#routeMap{height:52vh;min-height:340px;border-radius:12px;overflow:hidden;background:#e8e3d8;z-index:0}
+  #liveMap .leaflet-pane,#routeMap .leaflet-pane{z-index:1}#liveMap .leaflet-top,#liveMap .leaflet-bottom,#routeMap .leaflet-top,#routeMap .leaflet-bottom{z-index:2}
+  .badge{font-weight:700;padding:2px 8px;border-radius:999px;font-size:12px}
+  .badge.crit{background:#fde3e3;color:#b00020}.badge.low{background:#fff0d6;color:#9a5b00}.badge.ok{background:#e2f4e5;color:#177245}
   .loclist{background:#fff;border-radius:12px;margin-top:8px;overflow:hidden}
   .locrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;color:#222;
     border:none;border-bottom:1px solid #f0e2e2;border-radius:0;padding:11px 12px;font-weight:400}
@@ -170,6 +172,12 @@
       <button type="button" class="chip" data-report="incentive">Incentive</button>
       <button type="button" class="chip" data-report="brandZero">Brand Zero</button>
       <button type="button" class="chip hidden" data-report="liveLocation" data-admin-chip>Live Location</button>
+      <button type="button" class="chip" data-report="endStock">End Stock</button>
+      <button type="button" class="chip hidden" data-report="route" data-route-chip>Route</button>
+      <button type="button" class="chip" data-report="dailyTarget">Daily Target</button>
+      <button type="button" class="chip" data-report="topZero">Top Zero</button>
+      <button type="button" class="chip" data-report="visitTime" data-visit-chip>Visit Time</button>
+      <button type="button" class="chip" data-report="stockAlert">Stock Alert</button>
     </nav>
 
     <details id="adminPanel" class="panel hidden">
@@ -212,6 +220,23 @@
 
     <div id="incentiveSection"></div>
     <div id="brandZeroSection"></div>
+
+    <section id="endStockSection" class="hidden"></section>
+    <section id="routeSection" class="hidden">
+      <h2>Route History (Admin Only)</h2>
+      <div class="row" style="margin:8px 0">
+        <div><label for="routeDsrSel">DSR</label><select id="routeDsrSel"></select></div>
+        <div><label for="routeDate">Date</label><input id="routeDate" type="date"></div>
+        <div style="flex:0 0 auto;align-self:end"><button id="routeLoadBtn" type="button">Load Route</button></div>
+      </div>
+      <p class="small" id="routeNote">Select a DSR and date, then tap Load Route.</p>
+      <div id="routeMap" aria-label="DSR route history map"></div>
+      <div class="loclist" id="routeStops"></div>
+    </section>
+    <section id="dailyTargetSection" class="hidden"></section>
+    <section id="topZeroSection" class="hidden"></section>
+    <section id="visitTimeSection" class="hidden"></section>
+    <section id="stockAlertSection" class="hidden"></section>
 
     <section id="liveLocationSection" class="hidden">
       <h2>DSR Live Location (Admin Only)</h2>
@@ -1649,6 +1674,7 @@ function render(){
   renderDetail(dir,day);
   renderIncentive(dir,day);
   renderBrandZero(dir,day,realToday);
+  renderNewReports(dir,day);
   applyReportTab();
 }
 function buildUploads(){
@@ -1689,6 +1715,261 @@ function showSplash(){
     document.body.appendChild(sp); }
   sp.classList.remove("splash-hide");
 }
+
+/* ================= NEW REPORTS (English only, owner 18 Dec) =================
+   End Stock / Stock Alert base: Stock Audit closing 15 Dec 2026
+   (STOCK_CLOSING below; daily update: replace date+rows when a fresh
+   Stock Audit with values is available, sales after that date are
+   subtracted automatically from the dump). Route History and
+   First/Last Visit read dsr_location_history (supabase/
+   location_history.sql); sharing inserts one history point per update. */
+const STOCK_CLOSING={"date":"2026-12-15","rows":{"Ahmad Traders":{"Butter":6.5,"CW Plain Cake":6.06,"Cake Rusk":12.73,"Chip Hop":0.11,"Chocolate Chip":30.84,"Chocolate Chip Cake":0.33,"Chocolate Coated Cake":0.8,"Chocolatto":0.69,"Cocomo":64.47,"Coffee Cake":3.72,"Day Dream":1.89,"Digestive":6.88,"Divine":3.03,"Eclipse":0.17,"FLO":28.22,"Fudge Brownie":0.95,"Mi Amor":1.69,"Novita":21.58,"Rite":28.52,"Zeera Cookies":5.78},"Al-Madni":{"Butter":0.39,"CW Plain Cake":6.22,"Cake Rusk":4.61,"Chocolate Chip":11.06,"Chocolate Coated Cake":0.89,"Chocolatto":9.67,"Cocomo":51.79,"Day Dream":4.78,"Digestive":6.39,"FLO":2.13,"Fudge Brownie":0.06,"Mi Amor":1.17,"Novita":5.92,"Rite":15.83},"Al-Wahab":{"Butter":1.0,"CW Plain Cake":1.28,"Cake Rusk":6.73,"Chip Hop":1.0,"Chocolate Chip":3.71,"Chocolate Chip Cake":0.04,"Chocolate Coated Cake":1.85,"Chocolatto":18.39,"Cocomo":41.65,"Coffee Cake":0.33,"Day Dream":1.17,"Digestive":1.56,"Divine":1.0,"FLO":17.9,"Novita":4.7,"Rite":3.66},"Ali Traders":{"Cake Rusk":13.67,"Chocolate Chip Cake":0.03,"Chocolatto":27.06,"Cocomo":13.32,"FLO":10.07,"Novita":8.69,"Rite":8.85},"Essa Traders":{"Butter":1.56,"CW Plain Cake":7.56,"Cake Rusk":9.39,"Chip Hop":0.67,"Chocolate Chip":8.22,"Chocolate Coated Cake":4.2,"Chocolatto":16.0,"Cocomo":130.52,"Coffee Cake":3.06,"Day Dream":0.06,"Delice":0.28,"Digestive":8.95,"Divine":10.28,"Eclipse":0.67,"FLO":58.55,"Fudge Brownie":1.78,"Mi Amor":3.06,"Novita":12.44,"Perfetto":0.56,"Rite":25.39,"Rollies":0.89,"Very Strawberry":0.5,"Zeera Cookies":1.0},"Faiz-e-Alam":{"Butter":3.17,"CW Plain Cake":8.62,"Cake Rusk":7.28,"Chip Hop":3.56,"Chocolate Chip":26.22,"Chocolate Coated Cake":5.1,"Chocolatto":19.28,"Cocomo":90.18,"Coffee Cake":0.78,"Day Dream":7.28,"Digestive":10.93,"Divine":0.17,"Eclipse":1.72,"FLO":67.55,"Fudge Brownie":0.28,"Mi Amor":1.22,"Novita":25.85,"Rite":15.73,"Rollies":1.94,"Very Strawberry":2.39},"Fatima Enterprises":{"Butter":0.94,"CW Plain Cake":5.28,"Cake Rusk":5.05,"Chip Hop":0.61,"Chocolate Chip":14.08,"Chocolate Chip Cake":0.01,"Chocolate Coated Cake":3.05,"Chocolatto":31.89,"Cocomo":74.73,"Coffee Cake":1.28,"Day Dream":0.94,"Digestive":6.64,"Divine":1.84,"Eclipse":0.61,"FLO":25.59,"Fudge Brownie":1.72,"Mi Amor":0.89,"Novita":6.21,"Perfetto":0.22,"Rite":16.83,"Zeera Cookies":0.06},"Haris Traders":{"Butter":0.78,"CW Plain Cake":5.0,"Cake Rusk":0.39,"Chip Hop":0.44,"Chocolate Chip":3.72,"Chocolate Chip Cake":0.06,"Chocolate Coated Cake":0.33,"Chocolatto":0.56,"Cocomo":31.7,"Coffee Cake":1.11,"Day Dream":0.11,"Digestive":2.0,"Divine":0.06,"FLO":13.25,"Fudge Brownie":0.33,"Novita":2.67,"Rite":4.56},"Haroon Traders":{"CW Plain Cake":4.33,"Chocolate Chip":1.17,"Chocolate Coated Cake":2.72,"Chocolatto":41.06,"Cocomo":57.95,"Day Dream":1.17,"Digestive":3.95,"Divine":1.39,"FLO":41.83,"Novita":4.38,"Rite":21.83,"Very Strawberry":1.0},"Kaynaat Traders":{"Butter":4.39,"CW Plain Cake":13.89,"Cake Rusk":20.17,"Chocolate Chip":57.45,"Chocolate Coated Cake":0.83,"Chocolatto":123.11,"Cocomo":162.9,"Coffee Cake":0.67,"Day Dream":6.46,"Digestive":12.31,"FLO":108.04,"Fudge Brownie":7.17,"Mi Amor":2.83,"Novita":66.73,"Rite":4.41,"Rollies":10.73,"Very Strawberry":1.83},"M.A Traders GT":{"Butter":3.6,"CW Plain Cake":1.44,"Cake Rusk":11.06,"Chip Hop":12.33,"Chocolate Chip":38.58,"Chocolate Chip Cake":1.0,"Chocolate Coated Cake":12.72,"Chocolatto":55.89,"Cocomo":45.99,"Coffee Cake":1.89,"Day Dream":13.06,"Delice":0.04,"Digestive":8.5,"Divine":2.0,"Eclipse":2.78,"FLO":9.07,"Fudge Brownie":3.39,"Mi Amor":5.08,"Novita":28.99,"Perfetto":0.28,"Rite":17.83,"Rollies":2.66,"Very Strawberry":2.83},"Qazi Traders":{"Butter":0.11,"CW Plain Cake":3.0,"Cake Rusk":2.17,"Chip Hop":0.56,"Chocolate Chip":4.17,"Chocolate Coated Cake":1.0,"Chocolatto":19.0,"Cocomo":49.01,"Coffee Cake":0.06,"Digestive":0.13,"FLO":13.33,"Novita":0.28,"Perfetto":1.0,"Rite":0.66,"Very Strawberry":0.06,"Zeera Cookies":1.0},"Rajoka Brothers":{"Butter":1.5,"CW Plain Cake":3.44,"Cake Rusk":10.23,"Chip Hop":0.5,"Chocolate Chip":9.95,"Chocolate Coated Cake":1.61,"Chocolatto":6.17,"Cocomo":24.94,"Day Dream":1.0,"Digestive":4.77,"Divine":3.02,"FLO":1.33,"Fudge Brownie":0.67,"Lotus":0.33,"Mi Amor":1.06,"Novita":8.26,"Perfetto":0.17,"Rite":8.65,"Zeera Cookies":0.28},"Shahid Traders":{"Butter":2.58,"CW Plain Cake":3.11,"Cake Rusk":6.11,"Chip Hop":6.31,"Chocolate Chip":16.85,"Chocolate Chip Cake":0.56,"Chocolate Coated Cake":7.0,"Chocolatto":6.11,"Cocomo":55.11,"Coffee Cake":3.11,"Day Dream":9.04,"Digestive":10.51,"Divine":3.11,"Eclipse":1.78,"FLO":20.92,"Fudge Brownie":1.94,"Lotus":0.03,"Mi Amor":2.43,"Novita":21.33,"Perfetto":0.06,"Rite":4.71,"Rollies":2.89,"Very Strawberry":1.01},"Subhan Traders":{},"Taj Traders":{"Butter":1.56,"CW Plain Cake":12.5,"Cake Rusk":4.61,"Chip Hop":2.39,"Chocolate Chip":36.49,"Chocolate Chip Cake":0.61,"Chocolate Coated Cake":1.93,"Chocolatto":78.83,"Cocomo":123.64,"Coffee Cake":1.9,"Day Dream":3.11,"Digestive":3.55,"Divine":3.22,"Eclipse":0.83,"FLO":75.56,"Fudge Brownie":2.17,"Mi Amor":6.39,"Novita":33.86,"Perfetto":1.39,"Rite":23.49,"Rollies":2.11,"Very Strawberry":1.0,"Zeera Cookies":1.39}}};
+function stockBase(){
+  if(!DEMO_MODE) return STOCK_CLOSING;
+  const rows={};
+  DEMO_DSRS.forEach((d,i)=>{ rows["Demo Distributor "+(i+1)]=
+    {Cocomo:120-i*7,Chocolatto:64-i*4,FLO:88-i*5,"Cake Rusk":22-i,"Day Dream":14-i,"CW Plain Cake":18-i,Rite:40-i*2}; });
+  return {date:STOCK_CLOSING.date,rows};
+}
+function scopedDistributors(dir,codes){
+  const codeSet=new Set(codes), out=new Map();
+  dir.filter(r=>codeSet.has(r.dsr)).forEach(r=>{
+    const dist=distributorForDsr(DATA,r.dsr);
+    if(!out.has(dist)) out.set(dist,{dist,town:townForDsr(DATA,r.dsr),codes:[]});
+    out.get(dist).codes.push(r.dsr); });
+  return [...out.values()];
+}
+function endStockRows(dir,day){
+  const base=stockBase(), dists=scopedDistributors(dir,selectedCodes());
+  const distByCode={}; dists.forEach(d=>d.codes.forEach(c=>distByCode[c]=d.dist));
+  const soldAfter={}, soldMtd={};
+  const ym=day.slice(0,7), [y,mo,dd]=day.split("-").map(Number);
+  const elapsed=Math.max(1,sellingDays(y,mo,dd));
+  DATA.dump.forEach(r=>{
+    const dist=distByCode[r[1]]; if(!dist) return;
+    const k=dist+"|"+canonBrand(r[8]);
+    if(r[0]>base.date&&r[0]<=day) soldAfter[k]=(soldAfter[k]||0)+(r[10]||0);
+    if(r[0].slice(0,7)===ym&&r[0]<=day) soldMtd[k]=(soldMtd[k]||0)+(r[10]||0);
+  });
+  const rows=[];
+  dists.forEach(d=>{
+    const brands=(base.rows||{})[d.dist]||{};
+    Object.entries(brands).forEach(([brand,closing])=>{
+      const k=d.dist+"|"+brand, sold=soldAfter[k]||0;
+      const remaining=closing-sold;
+      const daily=(soldMtd[k]||0)/elapsed;
+      rows.push({town:d.town,dist:d.dist,brand,closing,sold,remaining,
+        cover:daily>0?remaining/daily:null});
+    });
+  });
+  return {base,rows};
+}
+function stockStatus(cover){
+  if(cover==null) return {cls:"ok",label:"OK"};
+  if(cover<2) return {cls:"crit",label:"CRITICAL"};
+  if(cover<7) return {cls:"low",label:"LOW"};
+  return {cls:"ok",label:"OK"};
+}
+function renderEndStock(dir,day){
+  const el=$("endStockSection"); if(!el) return;
+  const {base,rows}=endStockRows(dir,day);
+  rows.sort((a,b)=>alphaCmp(a.town,b.town)||alphaCmp(a.brand,b.brand));
+  const tot=rows.reduce((a,r)=>({c:a.c+r.closing,s:a.s+r.sold,r:a.r+r.remaining}),{c:0,s:0,r:0});
+  el.innerHTML="<h2>End Stock (Brand-wise)</h2>"
+    +'<p class="small">Stock as of '+esc(base.date)+" minus sales after that date, up to "+esc(day)+".</p>"
+    +'<div class="tblwrap"><table><tr><th>Town</th><th>Distributor</th><th>Brand</th>'
+    +"<th>Stock CTN</th><th>Sold CTN</th><th>Remaining CTN</th><th>Cover Days</th></tr>"
+    +(rows.length?rows.map(r=>"<tr><td>"+esc(r.town)+"</td><td>"+esc(r.dist)+"</td><td>"+esc(r.brand)
+      +"</td><td>"+fmt(r.closing,1)+"</td><td>"+fmt(r.sold,1)+"</td><td><b>"+fmt(r.remaining,1)
+      +"</b></td><td>"+(r.cover==null?"—":fmt(r.cover,1))+"</td></tr>").join("")
+      +"<tr><th>Total</th><th></th><th></th><th>"+fmt(tot.c,1)+"</th><th>"+fmt(tot.s,1)
+      +"</th><th>"+fmt(tot.r,1)+"</th><th></th></tr>"
+      :'<tr><td colspan="7">No stock data for this selection.</td></tr>')
+    +"</table></div>";
+}
+function renderStockAlert(dir,day){
+  const el=$("stockAlertSection"); if(!el) return;
+  const {base,rows}=endStockRows(dir,day);
+  rows.sort((a,b)=>(a.cover==null?1e9:a.cover)-(b.cover==null?1e9:b.cover));
+  el.innerHTML="<h2>Stock Alert</h2>"
+    +'<p class="small">Lowest cover first. Stock as of '+esc(base.date)+" minus sales up to "+esc(day)+".</p>"
+    +'<div class="tblwrap"><table><tr><th>Town</th><th>Distributor</th><th>Brand</th>'
+    +"<th>Remaining CTN</th><th>Cover Days</th><th>Status</th></tr>"
+    +(rows.length?rows.map(r=>{ const st=stockStatus(r.cover);
+      return "<tr><td>"+esc(r.town)+"</td><td>"+esc(r.dist)+"</td><td>"+esc(r.brand)
+      +"</td><td><b>"+fmt(r.remaining,1)+"</b></td><td>"+(r.cover==null?"—":fmt(r.cover,1))
+      +'</td><td><span class="badge '+st.cls+'">'+st.label+"</span></td></tr>"; }).join("")
+      :'<tr><td colspan="6">No stock data for this selection.</td></tr>')
+    +"</table></div>";
+}
+function renderDailyTarget(dir,day){
+  const el=$("dailyTargetSection"); if(!el) return;
+  const codes=new Set(selectedCodes()), ym=day.slice(0,7);
+  const [y,mo,dd]=day.split("-").map(Number);
+  const daysLeft=Math.max(0,sellingDays(y,mo)-sellingDays(y,mo,dd));
+  const rows=sortDsrRows(dir.filter(r=>codes.has(r.dsr))).map(r=>{
+    const target=DATA.target.filter(t=>t[0]===normName(r.name))
+      .reduce((a,t)=>a+(t[4]||0),0);
+    const ach=DATA.dump.filter(x=>x[1]===r.dsr&&x[0].slice(0,7)===ym&&x[0]<=day)
+      .reduce((a,x)=>a+(x[10]||0),0);
+    const remaining=Math.max(0,target-ach);
+    return {name:r.name,tsm:r.tsm,target,ach,remaining,
+      achPct:target?100*ach/target:0,
+      goal:daysLeft?remaining/daysLeft:remaining};
+  });
+  const tot=rows.reduce((a,r)=>({t:a.t+r.target,a:a.a+r.ach,r:a.r+r.remaining,g:a.g+r.goal}),{t:0,a:0,r:0,g:0});
+  el.innerHTML="<h2>Daily Target</h2>"
+    +'<p class="small">'+daysLeft+" selling days left in the month (Friday off). Daily Goal = Remaining / days left.</p>"
+    +'<div class="tblwrap"><table><tr><th>DSR Name</th><th>Target CTN</th><th>Ach CTN</th>'
+    +"<th>Ach %</th><th>Remaining CTN</th><th>Daily Goal CTN</th></tr>"
+    +(rows.length?rows.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+fmt(r.target,1)+"</td><td>"
+      +fmt(r.ach,1)+'</td><td class="achpct">'+fmt(r.achPct,1)+"%</td><td>"+fmt(r.remaining,1)
+      +"</td><td><b>"+fmt(r.goal,1)+"</b></td></tr>").join("")
+      +"<tr><th>Total</th><th>"+fmt(tot.t,1)+"</th><th>"+fmt(tot.a,1)+"</th><th>"
+      +(tot.t?fmt(100*tot.a/tot.t,1)+"%":"—")+"</th><th>"+fmt(tot.r,1)+"</th><th>"+fmt(tot.g,1)+"</th></tr>"
+      :'<tr><td colspan="6">No data for this selection.</td></tr>')
+    +"</table></div>";
+}
+function renderTopZero(dir,day){
+  const el=$("topZeroSection"); if(!el) return;
+  const codes=new Set(selectedCodes()), ym=day.slice(0,7);
+  const bought=new Set(DATA.dump.filter(r=>codes.has(r[1])&&r[0].slice(0,7)===ym&&r[0]<=day).map(r=>r[3]));
+  const nameByCode={}; dir.forEach(r=>nameByCode[r.dsr]=r.name);
+  const seen=new Set(), rows=[];
+  DATA.universe.forEach(r=>{
+    if(!codes.has(r[0])||bought.has(r[2])||seen.has(r[2])) return;
+    seen.add(r[2]);
+    rows.push({shop:r[3],code:r[2],route:r[4],channel:r[5],town:r[6],type:r[7],dsr:nameByCode[r[0]]||r[1]});
+  });
+  const rank=r=>String(r.type||r.channel||"").toLowerCase().includes("wholesale")?0:1;
+  rows.sort((a,b)=>rank(a)-rank(b)||alphaCmp(a.channel,b.channel)||alphaCmp(a.shop,b.shop));
+  const cap=200;
+  el.innerHTML="<h2>Top Zero Shops</h2>"
+    +'<p class="small">'+rows.length+" zero purchase shops MTD. Wholesale shops first"
+    +(rows.length>cap?(", showing first "+cap):"")+".</p>"
+    +'<div class="tblwrap"><table><tr><th>Shop Name</th><th>Code</th><th>Channel</th>'
+    +"<th>Town</th><th>Route</th><th>DSR</th></tr>"
+    +(rows.length?rows.slice(0,cap).map(r=>"<tr><td>"+esc(r.shop)+"</td><td>"+esc(r.code)
+      +"</td><td>"+esc(r.channel||r.type||"")+"</td><td>"+esc(titleTown(r.town||""))
+      +"</td><td>"+esc(r.route||"")+"</td><td>"+esc(r.dsr||"")+"</td></tr>").join("")
+      :'<tr><td colspan="6">No zero purchase shops. Well done.</td></tr>')
+    +"</table></div>";
+}
+function fieldHoursFor(code,day){
+  const rows=DATA.fieldtime.filter(r=>r[0]===code&&(!r[3]||r[3]<=day));
+  if(!rows.length) return null;
+  const latest=rows.reduce((a,r)=>(r[3]||"")>a?(r[3]||""):a,"");
+  const same=latest?rows.filter(r=>r[3]===latest):rows;
+  return same.reduce((a,r)=>a+(r[2]||0),0);
+}
+let visitRowsCache=null;
+function renderVisitTime(dir,day){
+  const el=$("visitTimeSection"); if(!el) return;
+  const codes=new Set(selectedCodes());
+  const rows=sortDsrRows(dir.filter(r=>codes.has(r.dsr))).map(r=>{
+    const v=(visitRowsCache||{})[r.dsr]||{};
+    return {name:r.name,first:v.first||"",last:v.last||"",points:v.points||0,
+      hours:fieldHoursFor(r.dsr,day)};
+  });
+  const timeTxt=t=>t?new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"—";
+  el.innerHTML="<h2>First / Last Visit Time</h2>"
+    +'<p class="small" id="visitNote">'+(DEMO_MODE?"Demo sample times."
+      :"From location history for "+esc(day)+".")+"</p>"
+    +'<div class="tblwrap"><table><tr><th>DSR Name</th><th>First Visit</th>'
+    +"<th>Last Visit</th><th>Points</th><th>Field Hours</th></tr>"
+    +rows.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+timeTxt(r.first)+"</td><td>"+timeTxt(r.last)
+      +"</td><td>"+fmt(r.points,0)+"</td><td>"+(r.hours==null?"—":fmt(r.hours,1))+"</td></tr>").join("")
+    +"</table></div>";
+}
+async function loadVisitTimes(){
+  if(DEMO_MODE){
+    visitRowsCache={};
+    DEMO_DSRS.forEach((d,i)=>{ const base=new Date(); base.setHours(8,30+i*7,0,0);
+      const end=new Date(base.getTime()+(6+i%4)*3600000);
+      visitRowsCache[d.code]={first:base.toISOString(),last:end.toISOString(),points:24+i*3}; });
+    renderVisitTime(dsrDirectory(DATA),$("daySel").value||toISODate(new Date())); return;
+  }
+  if(!sb||!user||user.role==="dsr") return;
+  const day=$("daySel").value||toISODate(new Date());
+  const {data,error}=await sb.from("dsr_location_history")
+    .select("dsr_code,recorded_at").gte("recorded_at",day+"T00:00:00")
+    .lt("recorded_at",addDaysISO(day,1)+"T00:00:00")
+    .order("recorded_at",{ascending:true}).limit(10000);
+  const note=$("visitNote");
+  if(error){ if(note) note.textContent="Location history table not ready yet — run supabase/location_history.sql in Supabase. ("+error.message+")"; return; }
+  visitRowsCache={};
+  (data||[]).forEach(r=>{ const v=visitRowsCache[r.dsr_code]||
+    (visitRowsCache[r.dsr_code]={first:r.recorded_at,last:r.recorded_at,points:0});
+    v.last=r.recorded_at; v.points++; });
+  renderVisitTime(dsrDirectory(DATA),day);
+}
+/* ---- Route History (Admin only; demo shows a sample route) ---- */
+let routeMap=null, routeLayer=null;
+function initRouteReport(){
+  const dir=dsrDirectory(DATA), sel=$("routeDsrSel");
+  if(sel&&!sel.options.length){
+    sel.innerHTML=dir.map(r=>'<option value="'+esc(r.dsr)+'">'+esc(r.dsr+" - "+r.name)+"</option>").join("");
+    $("routeDate").value=$("daySel").value||toISODate(new Date());
+    $("routeLoadBtn").addEventListener("click",loadRoute);
+  }
+  setTimeout(()=>{ if(routeMap) routeMap.invalidateSize(); },80);
+}
+function ensureRouteMap(){
+  if(routeMap||typeof L==="undefined") return routeMap;
+  routeMap=L.map("routeMap").setView([32.07,73.69],12);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(routeMap);
+  return routeMap;
+}
+function drawRoute(points,label){
+  const map=ensureRouteMap(), note=$("routeNote"), stops=$("routeStops");
+  if(!map){ note.textContent="Map could not load. Check internet and reopen Route."; return; }
+  if(routeLayer){ map.removeLayer(routeLayer); routeLayer=null; }
+  if(!points.length){ note.textContent=label; stops.innerHTML=""; return; }
+  const latlngs=points.map(p=>[p.lat,p.lng]);
+  routeLayer=L.layerGroup([
+    L.polyline(latlngs,{color:"#800000",weight:4}),
+    ...points.map((p,i)=>L.circleMarker([p.lat,p.lng],
+      {radius:i===0||i===points.length-1?8:5,color:"#800000",fillColor:"#fff",fillOpacity:1})
+      .bindPopup("<b>Stop "+(i+1)+"</b><br>"+esc(p.time)+"<br>"
+        +Number(p.lat).toFixed(6)+", "+Number(p.lng).toFixed(6)))
+  ]).addTo(map);
+  map.fitBounds(latlngs,{padding:[36,36]});
+  note.textContent=label;
+  stops.innerHTML=points.map((p,i)=>'<div class="locrow"><span class="locdot '+(i===0?"live":"recent")
+    +'"></span><span class="locname"><b>Stop '+(i+1)+"</b><span>"
+    +Number(p.lat).toFixed(6)+", "+Number(p.lng).toFixed(6)
+    +'</span></span><span class="locwhen">'+esc(p.time)+"</span></div>").join("");
+  setTimeout(()=>map.invalidateSize(),60);
+}
+async function loadRoute(){
+  const code=$("routeDsrSel").value, day=$("routeDate").value||toISODate(new Date());
+  if(DEMO_MODE){
+    const pts=[], base=new Date(day+"T08:30:00");
+    for(let i=0;i<9;i++) pts.push({lat:32.055+i*0.0045,lng:73.665+i*0.006,
+      time:new Date(base.getTime()+i*42*60000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})});
+    drawRoute(pts,"Demo sample route for "+day+" — real route history starts after location history is enabled.");
+    return;
+  }
+  if(!sb||!user||!user.admin) return;
+  $("routeNote").textContent="Loading route…";
+  const {data,error}=await sb.from("dsr_location_history")
+    .select("lat,lng,accuracy,recorded_at").eq("dsr_code",code)
+    .gte("recorded_at",day+"T00:00:00").lt("recorded_at",addDaysISO(day,1)+"T00:00:00")
+    .order("recorded_at",{ascending:true}).limit(5000);
+  if(error){ drawRoute([],"Location history table not ready yet — run supabase/location_history.sql in Supabase. ("+error.message+")"); return; }
+  const pts=(data||[]).filter(r=>isFinite(r.lat)&&isFinite(r.lng)).map(r=>({
+    lat:r.lat,lng:r.lng,
+    time:new Date(r.recorded_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}));
+  drawRoute(pts,pts.length?pts.length+" location points on "+day+"."
+    :"No route history for this DSR on "+day+". History starts after the new APK is installed and location is allowed.");
+}
+function renderNewReports(dir,day){
+  renderEndStock(dir,day); renderStockAlert(dir,day);
+  renderDailyTarget(dir,day); renderTopZero(dir,day);
+  renderVisitTime(dir,day);
+}
+
 /* ================= REPORT BOTTOM BAR (tab-lock) =================
    Fixed bottom chips; selecting a chip locks the page to ONLY that
    report (other sections hidden, scroll stays within the selected
@@ -1696,13 +1977,18 @@ function showSplash(){
    DSR login gets no TSM/Distributor/DSR chips; Live Location admin. */
 const REPORT_PANES={dashboard:"dashPane",brand:"brandPane",zero:"zeroSection",
   incentive:"incentiveSection",brandZero:"brandZeroSection",
-  liveLocation:"liveLocationSection"};
+  liveLocation:"liveLocationSection",endStock:"endStockSection",
+  route:"routeSection",dailyTarget:"dailyTargetSection",
+  topZero:"topZeroSection",visitTime:"visitTimeSection",
+  stockAlert:"stockAlertSection"};
 const DETAIL_PANES={tsm:"tsmDetail",distributor:"distributorDetail",dsr:"dsrDetail"};
 let currentReport="dashboard";
 function reportAllowed(key){
   if(!user) return false;
   if(DETAIL_PANES[key]&&user.role==="dsr") return false;
   if(key==="liveLocation"&&!(user.admin&&!DEMO_MODE)) return false;
+  if(key==="route"&&!(DEMO_MODE||(user.admin&&!DEMO_MODE))) return false;
+  if(key==="visitTime"&&user.role==="dsr"&&!DEMO_MODE) return false;
   return key==="dashboard"||!!REPORT_PANES[key]||!!DETAIL_PANES[key];
 }
 function setActiveChip(key){
@@ -1740,6 +2026,8 @@ function showReport(key){
   currentReport=key;
   applyReportTab();
   if(key==="liveLocation") openLiveLocation(); else stopLiveLocation();
+  if(key==="route") initRouteReport();
+  if(key==="visitTime") loadVisitTimes();
   window.scrollTo({top:0,behavior:"auto"});
 }
 function updateReportBar(){
@@ -1749,6 +2037,10 @@ function updateReportBar(){
     .forEach(c=>c.classList.toggle("hidden",isDsr));
   document.querySelectorAll("#reportBar [data-admin-chip]")
     .forEach(c=>c.classList.toggle("hidden",!isAdmin));
+  document.querySelectorAll("#reportBar [data-route-chip]")
+    .forEach(c=>c.classList.toggle("hidden",!(isAdmin||DEMO_MODE)));
+  document.querySelectorAll("#reportBar [data-visit-chip]")
+    .forEach(c=>c.classList.toggle("hidden",isDsr&&!DEMO_MODE));
   if(!isAdmin) stopLiveLocation();
   document.body.classList.add("has-reportbar");
   currentReport="dashboard";
@@ -1878,6 +2170,9 @@ async function startLocationSharing(){
     geoLastPos=pos;
     if(Date.now()-geoLastSent<55000) return;
     geoLastSent=Date.now();
+    try{ await sb.from("dsr_location_history").insert({
+      dsr_code:code,username,lat:pos.coords.latitude,
+      lng:pos.coords.longitude,accuracy:pos.coords.accuracy||null}); }catch(e){}
     try{ await sb.from("dsr_locations").upsert({
       dsr_code:code,username,display_name:user.name||username,
       lat:pos.coords.latitude,lng:pos.coords.longitude,
