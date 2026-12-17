@@ -188,14 +188,18 @@
       <div><label for="daySel">Date</label><input id="daySel" type="date"></div>
     </div>
 
+    <div id="dashPane">
     <h2 id="dashTitle">Dashboard</h2>
     <div id="cards"></div>
     <p class="small" id="cardNote"></p>
+    </div>
 
     <div id="detailSection"></div>
 
+    <div id="brandPane">
     <h2 id="brandSection">Brand-wise Target vs Ach (CTN) and Productivity</h2>
     <div class="tblwrap"><table id="brandTable"></table></div>
+    </div>
 
     <details class="panel" id="zeroSection">
       <summary id="zeroTitle">Zero purchase shops MTD</summary>
@@ -1094,9 +1098,9 @@ function detailTableHTML(title,rows,cols,id){
   const head=cols.map(c=>"<th>"+esc(c[0])+"</th>").join("");
   const body=rows.map(r=>"<tr>"+cols.map(c=>"<td>"+c[1](r)+"</td>").join("")+"</tr>").join("");
   const foot="<tr><th>Total</th>"+cols.slice(1).map(c=>"<th>"+(c[2]?c[2](tot):"")+"</th>").join("")+"</tr>";
-  return "<h3"+(id?' id="'+id+'"':"")+">"+esc(title)+'</h3><div class="tblwrap"><table><tr>'+head+"</tr>"+
+  return '<div class="detail-pane" data-pane="'+(id||"")+'"><h3'+(id?' id="'+id+'"':"")+">"+esc(title)+'</h3><div class="tblwrap"><table><tr>'+head+"</tr>"+
     (body||'<tr><td colspan="'+cols.length+'">No data for this selection.</td></tr>')+
-    foot+"</table></div>";
+    foot+"</table></div></div>";
 }
 function renderDetail(dir,day){
   const el=$("detailSection"); if(!el||!user) return;
@@ -1611,7 +1615,7 @@ function render(){
   renderZeroSection(dir,day,zero,realToday);
   const zc=$("zeroCard");
   if(zc) zc.addEventListener("click",()=>{ zeroMode="Today"; render();
-    scrollToReport("zero"); });
+    showReport("zero"); });
   const bt={target:0,ach:0,rem:0};
   brandRows.forEach(b=>{ bt.target+=b.target; bt.ach+=b.ach; bt.rem+=b.rem; });
   $("brandTable").innerHTML="<tr><th>Brand</th><th>Target CTN</th><th>Ach CTN</th><th>Ach %</th><th>Rem CTN</th><th>Universe</th><th>Prod Outlets</th><th>Pro %</th></tr>"+
@@ -1626,6 +1630,7 @@ function render(){
   renderDetail(dir,day);
   renderIncentive(dir,day);
   renderBrandZero(dir,day,realToday);
+  applyReportTab();
 }
 function buildUploads(){
   $("uploads").innerHTML=FILE_DEFS.map(([k,label])=>
@@ -1665,13 +1670,22 @@ function showSplash(){
     document.body.appendChild(sp); }
   sp.classList.remove("splash-hide");
 }
-/* ================= REPORT BOTTOM BAR =================
-   Fixed bottom chips; tap scrolls to that report (all sections stay
-   visible). DSR login gets no TSM/Distributor/DSR chips. */
-const REPORT_TARGETS={dashboard:"dashTitle",tsm:"tsmDetail",
-  distributor:"distributorDetail",dsr:"dsrDetail",brand:"brandSection",
-  zero:"zeroSection",incentive:"incentiveSection",brandZero:"brandZeroSection",
+/* ================= REPORT BOTTOM BAR (tab-lock) =================
+   Fixed bottom chips; selecting a chip locks the page to ONLY that
+   report (other sections hidden, scroll stays within the selected
+   report). Header + selectors always visible. Dashboard = cards.
+   DSR login gets no TSM/Distributor/DSR chips; Live Location admin. */
+const REPORT_PANES={dashboard:"dashPane",brand:"brandPane",zero:"zeroSection",
+  incentive:"incentiveSection",brandZero:"brandZeroSection",
   liveLocation:"liveLocationSection"};
+const DETAIL_PANES={tsm:"tsmDetail",distributor:"distributorDetail",dsr:"dsrDetail"};
+let currentReport="dashboard";
+function reportAllowed(key){
+  if(!user) return false;
+  if(DETAIL_PANES[key]&&user.role==="dsr") return false;
+  if(key==="liveLocation"&&!(user.admin&&!DEMO_MODE)) return false;
+  return key==="dashboard"||!!REPORT_PANES[key]||!!DETAIL_PANES[key];
+}
 function setActiveChip(key){
   document.querySelectorAll("#reportBar .chip").forEach(c=>{
     const on=c.dataset.report===key;
@@ -1683,13 +1697,31 @@ function setActiveChip(key){
   if(chip&&bar&&!chip.classList.contains("hidden"))
     bar.scrollTo({left:chip.offsetLeft-(bar.clientWidth-chip.offsetWidth)/2});
 }
-function scrollToReport(key){
-  const el=$(REPORT_TARGETS[key]||"dashTitle"); if(!el) return;
-  if(key==="zero") el.open=true; // details section: open before scrolling
-  if(key==="liveLocation") openLiveLocation();
+function applyReportTab(){
+  if(!reportAllowed(currentReport)) currentReport="dashboard";
+  const key=currentReport;
+  for(const [k,id] of Object.entries(REPORT_PANES)){
+    const el=$(id); if(el) el.classList.toggle("hidden",k!==key);
+  }
+  const detail=$("detailSection");
+  if(detail){
+    detail.classList.toggle("hidden",!DETAIL_PANES[key]);
+    detail.querySelectorAll(".detail-pane").forEach(pn=>
+      pn.classList.toggle("hidden",pn.dataset.pane!==DETAIL_PANES[key]));
+    const h2=detail.querySelector("h2"); if(h2) h2.classList.add("hidden");
+  }
+  const admin=$("adminPanel");
+  if(admin&&user&&user.admin&&!DEMO_MODE)
+    admin.classList.toggle("hidden",key!=="dashboard");
+  if(key==="zero"){ const z=$("zeroSection"); if(z) z.open=true; }
   setActiveChip(key);
-  const y=key==="dashboard"?0:el.getBoundingClientRect().top+window.scrollY-12;
-  window.scrollTo({top:Math.max(0,y),behavior:"smooth"});
+}
+function showReport(key){
+  if(!reportAllowed(key)) key="dashboard";
+  currentReport=key;
+  applyReportTab();
+  if(key==="liveLocation") openLiveLocation(); else stopLiveLocation();
+  window.scrollTo({top:0,behavior:"auto"});
 }
 function updateReportBar(){
   const isDsr=!!(user&&user.role==="dsr");
@@ -1698,25 +1730,10 @@ function updateReportBar(){
     .forEach(c=>c.classList.toggle("hidden",isDsr));
   document.querySelectorAll("#reportBar [data-admin-chip]")
     .forEach(c=>c.classList.toggle("hidden",!isAdmin));
-  $("liveLocationSection").classList.toggle("hidden",!isAdmin);
   if(!isAdmin) stopLiveLocation();
   document.body.classList.add("has-reportbar");
-  setActiveChip("dashboard");
-}
-let reportSpyTick=false;
-function reportScrollSpy(){
-  if(reportSpyTick||$("dashView").classList.contains("hidden")) return;
-  reportSpyTick=true;
-  requestAnimationFrame(()=>{
-    reportSpyTick=false;
-    let current="dashboard";
-    for(const key of Object.keys(REPORT_TARGETS)){
-      const el=$(REPORT_TARGETS[key]);
-      if(el&&el.getBoundingClientRect().top<=140) current=key;
-    }
-    if(!document.querySelector('#reportBar .chip[data-report="'+current+'"].active'))
-      setActiveChip(current);
-  });
+  currentReport="dashboard";
+  applyReportTab();
 }
 
 /* ================= DSR LIVE LOCATION =================
@@ -2031,7 +2048,7 @@ function init(){
   $("logoutBtn").addEventListener("click",async()=>{
     const wasDemo=DEMO_MODE; DEMO_MODE=false;
     stopLocationSharing();
-    $("liveLocationSection").classList.add("hidden");
+    $("liveLocationSection").classList.add("hidden"); currentReport="dashboard";
     if(!wasDemo){ fpSetEnabled(null); pendingProfile=null; }
     updateFpUI(false);
     $("uid").value=""; $("pwd").value="";
@@ -2052,8 +2069,7 @@ function init(){
   $("zeroDownloadBtn").addEventListener("click",()=>{
     if(lastZeroPicture) downloadZeroPictures(lastZeroPicture); });
   document.querySelectorAll("#reportBar .chip").forEach(c=>
-    c.addEventListener("click",()=>scrollToReport(c.dataset.report)));
-  window.addEventListener("scroll",reportScrollSpy,{passive:true});
+    c.addEventListener("click",()=>showReport(c.dataset.report)));
   $("tsmSel").addEventListener("change",()=>{ refreshSelectors(true); $("dsrSel").value="All"; render(); });
   $("townSel").addEventListener("change",()=>{ $("tsmSel").value=tsmForTown($("townSel").value); refreshSelectors(true); $("dsrSel").value="All"; render(); });
   $("dsrSel").addEventListener("change",render);
