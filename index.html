@@ -10,6 +10,8 @@
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=4').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#800000;color:#fff}
@@ -103,7 +105,21 @@
   /* Keep last content clear of the fixed bottom bar while dashboard is open. */
   body.has-reportbar{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
   #dashTitle,#tsmDetail,#distributorDetail,#dsrDetail,#brandSection,#zeroSection,
-  #incentiveSection,#brandZeroSection{scroll-margin-top:14px}
+  #incentiveSection,#brandZeroSection,#liveLocationSection{scroll-margin-top:14px}
+  /* Admin-only DSR live location (real OpenStreetMap via Leaflet) */
+  #liveMap{height:52vh;min-height:340px;border-radius:12px;overflow:hidden;background:#e8e3d8;z-index:0}
+  #liveMap .leaflet-pane{z-index:1}#liveMap .leaflet-top,#liveMap .leaflet-bottom{z-index:2}
+  .loclist{background:#fff;border-radius:12px;margin-top:8px;overflow:hidden}
+  .locrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;color:#222;
+    border:none;border-bottom:1px solid #f0e2e2;border-radius:0;padding:11px 12px;font-weight:400}
+  .locrow:last-child{border-bottom:none}
+  .locrow.selected{background:#fbecec}
+  .locdot{flex:0 0 auto;width:12px;height:12px;border-radius:50%;background:#999}
+  .locdot.live{background:#1a9e3c}.locdot.recent{background:#e08a00}.locdot.off{background:#999}
+  .locrow .locname{flex:1 1 auto;min-width:0}
+  .locrow .locname b{display:block;color:#800000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .locrow .locname span{display:block;font-size:12.5px;color:#555}
+  .locrow .locwhen{flex:0 0 auto;font-size:12.5px;color:#555;text-align:right}
 </style>
 </head>
 <body>
@@ -154,6 +170,7 @@
       <button type="button" class="chip" data-report="zero">Zero Purchase</button>
       <button type="button" class="chip" data-report="incentive">Incentive</button>
       <button type="button" class="chip" data-report="brandZero">Brand Zero</button>
+      <button type="button" class="chip hidden" data-report="liveLocation" data-admin-chip>Live Location</button>
     </nav>
 
     <details id="adminPanel" class="panel hidden">
@@ -194,6 +211,13 @@
 
     <div id="incentiveSection"></div>
     <div id="brandZeroSection"></div>
+
+    <section id="liveLocationSection" class="hidden">
+      <h2>DSR Live Location (Admin Only)</h2>
+      <p class="small" id="liveLocNote">Loading locations…</p>
+      <div id="liveMap" aria-label="DSR live location map"></div>
+      <div class="loclist" id="liveLocList"></div>
+    </section>
     <footer class="datafoot">
       <div class="small" id="dataStatus"></div>
       <p class="small" id="dataNote"></p>
@@ -1646,7 +1670,8 @@ function showSplash(){
    visible). DSR login gets no TSM/Distributor/DSR chips. */
 const REPORT_TARGETS={dashboard:"dashTitle",tsm:"tsmDetail",
   distributor:"distributorDetail",dsr:"dsrDetail",brand:"brandSection",
-  zero:"zeroSection",incentive:"incentiveSection",brandZero:"brandZeroSection"};
+  zero:"zeroSection",incentive:"incentiveSection",brandZero:"brandZeroSection",
+  liveLocation:"liveLocationSection"};
 function setActiveChip(key){
   document.querySelectorAll("#reportBar .chip").forEach(c=>{
     const on=c.dataset.report===key;
@@ -1661,14 +1686,20 @@ function setActiveChip(key){
 function scrollToReport(key){
   const el=$(REPORT_TARGETS[key]||"dashTitle"); if(!el) return;
   if(key==="zero") el.open=true; // details section: open before scrolling
+  if(key==="liveLocation") openLiveLocation();
   setActiveChip(key);
   const y=key==="dashboard"?0:el.getBoundingClientRect().top+window.scrollY-12;
   window.scrollTo({top:Math.max(0,y),behavior:"smooth"});
 }
 function updateReportBar(){
   const isDsr=!!(user&&user.role==="dsr");
+  const isAdmin=!!(user&&user.admin&&!DEMO_MODE);
   document.querySelectorAll("#reportBar [data-detail-chip]")
     .forEach(c=>c.classList.toggle("hidden",isDsr));
+  document.querySelectorAll("#reportBar [data-admin-chip]")
+    .forEach(c=>c.classList.toggle("hidden",!isAdmin));
+  $("liveLocationSection").classList.toggle("hidden",!isAdmin);
+  if(!isAdmin) stopLiveLocation();
   document.body.classList.add("has-reportbar");
   setActiveChip("dashboard");
 }
@@ -1686,6 +1717,149 @@ function reportScrollSpy(){
     if(!document.querySelector('#reportBar .chip[data-report="'+current+'"].active'))
       setActiveChip(current);
   });
+}
+
+/* ================= DSR LIVE LOCATION =================
+   Admin only: real OpenStreetMap (Leaflet), pins from dsr_locations,
+   refreshed every 30s; tap a DSR/pin to zoom to his exact location.
+   DSR/TSM: location sharing starts on login. In the APK the native
+   foreground service does it (simple allow dialog on first launch);
+   in a browser, geolocation watch upserts the own row every 60s.
+   Demo mode: no section, no sharing, no fetch. RLS enforces all of
+   this server-side too (see supabase/locations.sql). */
+let liveMap=null, liveMarkers={}, liveRows=[], liveTimer=null, liveSelected="";
+let geoWatchId=null, geoLastSent=0, geoLastPos=null;
+function locStatus(updatedAt){
+  const age=Date.now()-new Date(updatedAt).getTime();
+  if(!(age>=0)) return {cls:"off",label:"Location Off"};
+  if(age<3*60000) return {cls:"live",label:"Live · just now"};
+  if(age<15*60000) return {cls:"recent",label:Math.round(age/60000)+" min ago"};
+  if(age<60*60000) return {cls:"off",label:Math.round(age/60000)+" min ago"};
+  return {cls:"off",label:new Date(updatedAt).toLocaleString()};
+}
+function locTown(row){
+  const seed=SEED_BY_CODE[row.dsr_code];
+  if(seed) return townForTsm(seed.tsm);
+  const dir=USER_DIRECTORY.find(u=>u.username==="@"+row.username);
+  return dir?townForTsm(dir.tsm):"";
+}
+function ensureLiveMap(){
+  if(liveMap||typeof L==="undefined") return liveMap;
+  try{ L.Icon.Default.mergeOptions({
+    iconUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon.png",
+    iconRetinaUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+    shadowUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-shadow.png"}); }catch(e){}
+  liveMap=L.map("liveMap").setView([32.07,73.69],11); // Hafizabad
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(liveMap);
+  return liveMap;
+}
+async function refreshLiveLocations(fit){
+  if(!user||!user.admin||DEMO_MODE||!sb) return;
+  const {data,error}=await sb.from("dsr_locations").select("*")
+    .order("updated_at",{ascending:false});
+  const note=$("liveLocNote"), list=$("liveLocList");
+  if(error){ note.textContent="Live location table not ready yet — run supabase/locations.sql in Supabase. ("+error.message+")"; return; }
+  liveRows=(data||[]).filter(r=>isFinite(r.lat)&&isFinite(r.lng));
+  const map=ensureLiveMap();
+  if(!map){ note.textContent="Map could not load. Check internet and reopen Live Location."; return; }
+  const seen=new Set(), bounds=[];
+  for(const r of liveRows){
+    seen.add(r.dsr_code); bounds.push([r.lat,r.lng]);
+    const st=locStatus(r.updated_at);
+    const name=r.display_name||r.username;
+    const popup="<b>"+esc(name)+"</b><br>"+esc(locTown(r))+"<br>"+esc(st.label)
+      +"<br>"+Number(r.lat).toFixed(6)+", "+Number(r.lng).toFixed(6);
+    if(liveMarkers[r.dsr_code]){
+      liveMarkers[r.dsr_code].setLatLng([r.lat,r.lng]).setPopupContent(popup);
+    }else{
+      liveMarkers[r.dsr_code]=L.marker([r.lat,r.lng]).addTo(map)
+        .bindPopup(popup).on("click",()=>selectLiveDsr(r.dsr_code,false));
+    }
+  }
+  for(const code of Object.keys(liveMarkers))
+    if(!seen.has(code)){ map.removeLayer(liveMarkers[code]); delete liveMarkers[code]; }
+  const liveCount=liveRows.filter(r=>locStatus(r.updated_at).cls==="live").length;
+  note.textContent=liveRows.length
+    ? liveRows.length+" DSR location(s) · "+liveCount+" live now · updates every 30 seconds. Tap a DSR for exact location."
+    : "No DSR location yet. DSR app kholein aur location Allow karein, phir yahan nazar aayega.";
+  const sorted=[...liveRows].sort((a,b)=>{
+    const sa=SEED_BY_CODE[a.dsr_code]||{tsm:"",name:a.display_name||a.username};
+    const sb2=SEED_BY_CODE[b.dsr_code]||{tsm:"",name:b.display_name||b.username};
+    return dsrOrderCmp(sa,sb2);});
+  list.innerHTML=sorted.map(r=>{
+    const st=locStatus(r.updated_at);
+    return '<button type="button" class="locrow'+(r.dsr_code===liveSelected?" selected":"")
+      +'" data-loc-code="'+esc(r.dsr_code)+'"><span class="locdot '+st.cls+'"></span>'
+      +'<span class="locname"><b>'+esc(r.display_name||r.username)+'</b><span>'
+      +esc(locTown(r))+" · "+esc(r.dsr_code)+'</span></span>'
+      +'<span class="locwhen">'+esc(st.label)+'</span></button>';
+  }).join("")||'<div class="locrow">No location received yet.</div>';
+  list.querySelectorAll("[data-loc-code]").forEach(b=>
+    b.addEventListener("click",()=>selectLiveDsr(b.dataset.locCode,true)));
+  if(fit&&bounds.length&&!liveSelected)
+    map.fitBounds(bounds,{padding:[36,36],maxZoom:13});
+  setTimeout(()=>map.invalidateSize(),60);
+}
+function selectLiveDsr(code,scroll){
+  const r=liveRows.find(x=>x.dsr_code===code); if(!r) return;
+  liveSelected=code;
+  document.querySelectorAll("#liveLocList .locrow").forEach(b=>
+    b.classList.toggle("selected",b.dataset.locCode===code));
+  const map=ensureLiveMap(); if(!map) return;
+  map.flyTo([r.lat,r.lng],17); // exact location
+  const m=liveMarkers[code];
+  if(m) setTimeout(()=>m.openPopup(),650);
+  if(scroll) $("liveMap").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function openLiveLocation(){
+  if(!user||!user.admin||DEMO_MODE) return;
+  ensureLiveMap();
+  refreshLiveLocations(true);
+  if(liveTimer) clearInterval(liveTimer);
+  liveTimer=setInterval(()=>refreshLiveLocations(false),30000);
+}
+function stopLiveLocation(){
+  if(liveTimer){ clearInterval(liveTimer); liveTimer=null; }
+}
+/* ---- Sharing own location (DSR/TSM only; admin/demo never share) ---- */
+async function startLocationSharing(){
+  if(!user||user.admin||DEMO_MODE||!sb) return;
+  const username=String(user.username||"").replace(/^@/,"");
+  const code=user.role==="dsr"?user.dsr_code:username;
+  if(!username||!code) return;
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    const b=window.AndroidBridge;
+    if(b&&typeof b.startLocationSharing==="function"&&session){
+      b.startLocationSharing(username,code,user.name||username,
+        session.access_token,session.refresh_token,SUPABASE_URL,SUPABASE_ANON_KEY);
+      return; // native foreground service owns updates in the APK
+    }
+  }catch(e){}
+  if(!navigator.geolocation||geoWatchId!==null) return;
+  const send=async pos=>{
+    geoLastPos=pos;
+    if(Date.now()-geoLastSent<55000) return;
+    geoLastSent=Date.now();
+    try{ await sb.from("dsr_locations").upsert({
+      dsr_code:code,username,display_name:user.name||username,
+      lat:pos.coords.latitude,lng:pos.coords.longitude,
+      accuracy:pos.coords.accuracy||null,updated_at:new Date().toISOString()
+    },{onConflict:"dsr_code"}); }catch(e){}
+  };
+  geoWatchId=navigator.geolocation.watchPosition(send,()=>{},
+    {enableHighAccuracy:true,maximumAge:30000,timeout:20000});
+}
+function stopLocationSharing(){
+  try{
+    const b=window.AndroidBridge;
+    if(b&&typeof b.stopLocationSharing==="function") b.stopLocationSharing();
+  }catch(e){}
+  if(geoWatchId!==null&&navigator.geolocation)
+    navigator.geolocation.clearWatch(geoWatchId);
+  geoWatchId=null; geoLastSent=0; geoLastPos=null;
+  stopLiveLocation();
 }
 /* ---- Fingerprint login (Android APK bridge only) ----
    Fingerprint is an unlock gate over the persisted Supabase session:
@@ -1764,6 +1938,7 @@ async function enterDashboard(profile){
   $("townBox").classList.toggle("hidden",user.role==="dsr");
   $("dsrBox").classList.toggle("hidden",user.role==="dsr");
   buildUploads(); refreshSelectors(false); render(); updateReportBar();
+  startLocationSharing();
   hideSplash();
 }
 async function enterDemo(){
@@ -1855,6 +2030,8 @@ function init(){
   });
   $("logoutBtn").addEventListener("click",async()=>{
     const wasDemo=DEMO_MODE; DEMO_MODE=false;
+    stopLocationSharing();
+    $("liveLocationSection").classList.add("hidden");
     if(!wasDemo){ fpSetEnabled(null); pendingProfile=null; }
     updateFpUI(false);
     $("uid").value=""; $("pwd").value="";
