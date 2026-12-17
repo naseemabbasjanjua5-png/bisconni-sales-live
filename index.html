@@ -13,29 +13,29 @@
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#800000;color:#fff}
-  .wrap{max-width:1200px;margin:0 auto;padding:14px}
-  header{position:relative;text-align:center;margin-bottom:10px;padding:6px 0 2px}
+  .wrap{max-width:1200px;margin:0 auto;padding:10px}
+  header{position:relative;text-align:center;margin-bottom:6px;padding:2px 0 0}
   #logoutBtn{position:absolute;top:6px;right:0}
   @media(max-width:560px){#logoutBtn{position:static;margin-top:10px}}
   footer.datafoot{text-align:center;margin:22px 0 8px;padding:12px;border-top:1px solid rgba(255,255,255,.3)}
   .logo{line-height:0;text-align:center}
   .logo img{width:150px;max-width:42vw;height:auto}
-  h1{margin:0;font-size:30px} h2{font-size:20px;margin:18px 0 8px}
+  h1{margin:0;font-size:28px;line-height:1.15} h2{font-size:19px;margin:12px 0 6px}
   .sub{opacity:.9;font-size:14px;margin-top:2px}
-  .panel{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:14px;margin:12px 0}
-  label{display:block;font-size:13px;font-weight:600;margin:8px 0 4px}
-  input,select,button{font:inherit;border-radius:8px;border:1px solid #ccc;padding:9px 10px;max-width:100%}
+  .panel{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px;margin:8px 0}
+  label{display:block;font-size:13px;font-weight:600;margin:4px 0 3px}
+  input,select,button{font:inherit;border-radius:8px;border:1px solid #ccc;padding:8px 10px;max-width:100%}
   input,select{width:100%;background:#fff;color:#222}
   button{background:#fff;color:#800000;font-weight:700;cursor:pointer;border:none}
   button.danger{background:#3d0000;color:#fff}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-  #selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+  #selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
   @media(min-width:760px){#selectors{grid-template-columns:repeat(4,minmax(0,1fr))}}
   .row>div{flex:1 1 160px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
-  .card{background:#fff;border-radius:12px;padding:12px;text-align:center}
-  .card .l{color:#800000;font-size:13px;font-weight:600}
-  .card .v{color:#222;font-size:24px;font-weight:700;word-break:break-word}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0}
+  .card{background:#fff;border-radius:10px;padding:8px 6px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+  .card .l{color:#800000;font-size:12.5px;font-weight:600;line-height:1.2}
+  .card .v{color:#222;font-size:22px;font-weight:700;line-height:1.25;word-break:break-word}
   .tblwrap{overflow-x:auto;background:#fff;border-radius:8px}
   table{border-collapse:collapse;width:100%;color:#222;font-size:14px;white-space:nowrap}
   th,td{padding:7px 10px;border-bottom:1px solid #eee;text-align:left}
@@ -119,8 +119,7 @@
   <!-- LOGIN -->
   <section id="loginView" class="panel hidden" style="max-width:460px;margin-left:auto;margin-right:auto">
     <label for="uid">User name</label>
-    <input id="uid" list="userList" autocomplete="username" placeholder="User name">
-    <datalist id="userList"></datalist>
+    <input id="uid" autocomplete="off" placeholder="User name">
     <label for="pwd">Password</label>
     <div class="pwdwrap"><input id="pwd" type="password" autocomplete="current-password"><button type="button" id="pwdEye" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <div class="msg err" id="loginErr"></div>
@@ -257,7 +256,8 @@ const SEED_DSRS = USERS.filter(u=>u.role==="dsr")
    Naseem, then Sufian, then Ali Hassan, then Irfan; alphabetical within team. */
 const TSM_ORDER=["Naseem Abbas","Muhammad Sufiyan Ashiq","Ali Hassan","Irfan Ul Moqtadar"];
 /* Town selector mirrors the TSM belt selector. */
-const TSM_TOWN={"Naseem Abbas":"Hafizabad","Muhammad Sufiyan Ashiq":"Samundari","Ali Hassan":"Shahkot","Irfan Ul Moqtadar":"Jaranwala"};
+const TSM_TOWN={"Naseem Abbas":"Hafizabad","Muhammad Sufiyan Ashiq":"Samundari","Ali Hassan":"Shahkot","Irfan Ul Moqtadar":"Jaranwala",
+  "Demo TSM A":"Demo Town A","Demo TSM B":"Demo Town B"};
 const TOWN_TSM=Object.fromEntries(Object.entries(TSM_TOWN).map(([tsm,town])=>[town,tsm]));
 function townForTsm(tsm){ return TSM_TOWN[String(tsm||"").trim()]||"All"; }
 function tsmForTown(town){ return TOWN_TSM[String(town||"").trim()]||"All"; }
@@ -272,7 +272,7 @@ function sortDsrRows(rows){ return [...rows].sort(dsrOrderCmp); }
 /* Universe rows: [dsr,dsr_name,shop_code,shop_name,...] — order by the
    shop DSR's TSM sequence, then DSR name, then shop name. */
 function sortShopRows(rows){
-  const info=r=>SEED_BY_CODE[r[0]]||{tsm:"",name:r[1]||""};
+  const info=r=>SEED_BY_CODE[r[0]]||(typeof DEMO_BY_CODE!=="undefined"?DEMO_BY_CODE[r[0]]:null)||{tsm:"",name:r[1]||""};
   return [...rows].sort((a,b)=>tsmRank(info(a).tsm)-tsmRank(info(b).tsm)||
     alphaCmp(info(a).name,info(b).name)||alphaCmp(a[3],b[3])||alphaCmp(a[2],b[2]));
 }
@@ -335,6 +335,80 @@ let DATA = {dump:[],universe:[],target:[],penetration:[],kpi:[],fieldtime:[]};
 let sb = null;          // Supabase client
 let DATA_NOTE = "";
 let user = null;
+
+/* ================= HIDDEN DEMO USER (dummy data only) =================
+   Typed manually at login (demo / 123); never in USER_DIRECTORY,
+   selectors, lists or reports of real logins.
+   Demo login bypasses Supabase entirely and renders generated dummy
+   data in the same compact shapes. Nothing demo is persisted. */
+let DEMO_MODE=false;
+const DEMO_DSRS=Array.from({length:8},(_,i)=>({code:"DEMO0"+(i+1),
+  name:"Demo DSR "+(i+1),tsm:i<4?"Demo TSM A":"Demo TSM B"}));
+const DEMO_BY_CODE={}; DEMO_DSRS.forEach(r=>DEMO_BY_CODE[r.code]=r);
+function isDemoLogin(uid,pwd){ return normUsername(uid)==="demo" && String(pwd||"")==="123"; }
+function generateDemoData(now){
+  now=now||new Date();
+  let seed=987654321;
+  const rnd=()=>{ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; };
+  const brands=["Cocomo","Cake Rusk","Day Dream","CW Plain Cake","Chocolatto","FLO","Rite"];
+  const routes=["Demo Route A","Demo Route B","Demo Route C","Demo Route D","Demo Route E","Demo Route F"];
+  const wdRoute={0:0,1:1,2:2,3:3,4:4,6:5}; // Fri off
+  const data={dump:[],universe:[],target:[],penetration:[],kpi:[],fieldtime:[]};
+  const shopsByDsr={};
+  DEMO_DSRS.forEach((d,di)=>{
+    shopsByDsr[d.code]=[];
+    routes.forEach((route,ri)=>{
+      for(let i=0;i<6;i++){
+        const n=di*36+ri*6+i+1, kind=n%10;
+        const channel=kind===0?"Wholesale":kind<=2?"Speciality Channel":"General Trade";
+        const shop={code:"DEMO-SHOP-"+String(n).padStart(3,"0"),
+          name:"Demo Shop "+n,route,channel,
+          town:d.tsm==="Demo TSM A"?"Demo Town A":"Demo Town B",
+          type:channel==="Wholesale"?"Wholesale":"Retail",
+          sp:kind===1||kind===2?"PS":"NON-PS",
+          dist:"Demo Distributor "+((di%4)+1)};
+        shopsByDsr[d.code].push(shop);
+        data.universe.push([d.code,d.name,shop.code,shop.name,route,channel,shop.town,shop.type,shop.dist]);
+      }
+    });
+    brands.forEach((b,bi)=>{
+      const tb=90+di*12+bi*18;
+      data.target.push([normName(d.name),d.name,d.tsm,b,tb,
+        Math.round(tb*.55),Math.round(tb*.15),Math.round(tb*.30)]);
+    });
+    data.penetration.push([d.code,d.name,36,24+(di%8)]);
+    data.kpi.push([d.code,d.name,220+di*10,150+di*9]);
+  });
+  // Last 21 days (crossing month start if needed) so MTD figures and
+  // today's booking-section route inference both have history.
+  let inv=0;
+  for(let back=20;back>=0;back--){
+    const dt=new Date(now.getFullYear(),now.getMonth(),now.getDate()-back);
+    if(dt.getDay()===OFF_WEEKDAY) continue;
+    const iso=toISODate(dt), route=routes[wdRoute[dt.getDay()]];
+    DEMO_DSRS.forEach((d,di)=>{
+      data.fieldtime.push([d.code,d.name,6.5+((di+back)%5)*0.4,iso]);
+      shopsByDsr[d.code].filter(sh=>sh.route===route).forEach(sh=>{
+        if(rnd()<0.42) return; // zero-purchase shops stay in the list
+        const invoice="DEMO-INV-"+(++inv);
+        const lines=2+Math.floor(rnd()*4), used=new Set();
+        for(let li=0;li<lines;li++){
+          let bi=Math.floor(rnd()*brands.length);
+          if(used.has(bi)) bi=(bi+1)%brands.length;
+          used.add(bi);
+          const ctn=Math.round((0.8+rnd()*4.2)*10)/10;
+          data.dump.push([iso,d.code,d.name,sh.code,sh.name,invoice,route,
+            sh.channel,brands[bi],brands[bi]+" Demo SKU",ctn,
+            Math.round(ctn*4200),sh.sp,sh.dist]);
+        }
+      });
+    });
+  }
+  const baseline={dsr:{},tsm:{},area:{AREA:{RT:4.2,PS:7.2,WS:4.6,ALL:4.6}}};
+  DEMO_DSRS.forEach(d=>baseline.dsr[d.code]={RT:4.2,PS:7.2,WS:4.6,ALL:4.6});
+  baseline.tsm={"Demo TSM A":{ALL:4.6},"Demo TSM B":{ALL:4.6}};
+  return {data,baseline,note:"Demo dummy data — not real sales"};
+}
 
 /* ================= SUPABASE DATA LAYER =================
    app_data rows: one row per (dsr_code, dataset), payload = compact row arrays.
@@ -548,6 +622,7 @@ function stdFieldtime(headers,rows){
 
 /* ================= DIRECTORY / LOGIN ================= */
 function dsrDirectory(data){
+  if(DEMO_MODE) return sortDsrRows(DEMO_DSRS.map(d=>({dsr:d.code,name:d.name,tsm:d.tsm})));
   /* Only the 30 current DSRs in USER_DIRECTORY. Legacy/baseline-only codes
      never appear as extra people anywhere. */
   const rows=new Map();
@@ -807,7 +882,7 @@ function tsmIncentive(data,directory,tsm,day){
 }
 function asmIncentive(data,directory,day){
   const seed=new Set(SEED_DSRS.map(r=>r.code));
-  const codes=directory.filter(r=>seed.has(r.dsr)).map(r=>r.dsr);
+  const codes=directory.filter(r=>DEMO_MODE||seed.has(r.dsr)).map(r=>r.dsr);
   const base=(typeof LAST_MONTH_SKU_BILL!=="undefined"&&LAST_MONTH_SKU_BILL.area.AREA)||{};
   return teamIncentive(data,directory,codes,day,base,ASM_AMOUNTS);
 }
@@ -956,7 +1031,7 @@ function distributorForDsr(data,code){
    so TSM / distributor / DSR tables all total the same Prod/Zero. */
 function groupDetail(data,dir,codes,day,keyFn){
   const ym=day.slice(0,7), codeSet=new Set(codes);
-  const rows=dir.filter(r=>codeSet.has(r.dsr)&&SEED_CODES.has(r.dsr));
+  const rows=dir.filter(r=>codeSet.has(r.dsr)&&(DEMO_MODE||SEED_CODES.has(r.dsr)));
   const nameToCode={}; rows.forEach(r=>nameToCode[normName(r.name)]=r.dsr);
   const groups=new Map();
   const grp=r=>{ const k=keyFn(r);
@@ -1221,7 +1296,7 @@ function incentiveTableHTML(title,result){
     '<tr><th>Total earned so far</th><th colspan="5"></th><th>'+rs(result.total)+"</th></tr></table></div>";
 }
 function dsrSummaryTableHTML(title,dir,dsrRows,day){
-  const body=sortDsrRows(dsrRows.filter(r=>SEED_CODES.has(r.dsr))).map(r=>{
+  const body=sortDsrRows(dsrRows.filter(r=>DEMO_MODE||SEED_CODES.has(r.dsr))).map(r=>{
     const inc=dsrIncentive(DATA,dir,r.dsr,day);
     const byName=n=>inc.items.find(i=>i.item===n)||{status:"—",earned:0};
     const priority=inc.items.slice(4).reduce((a,i)=>a+i.earned,0);
@@ -1243,7 +1318,7 @@ function renderIncentive(dir,day){
     html+=incentiveTableHTML("TSM Incentive — "+user.name,tsmIncentive(DATA,dir,user.tsm,day));
     html+=dsrSummaryTableHTML("Team DSR Incentives",dir,poolForUser(user,dir),day);
   }else{ // admin
-    html+=incentiveTableHTML("ASM Incentive — Whole Area (all 30 DSRs / 4 TSMs)",
+    html+=incentiveTableHTML(DEMO_MODE?"ASM Incentive — Demo Area (dummy data)":"ASM Incentive — Whole Area (all 30 DSRs / 4 TSMs)",
       asmIncentive(DATA,dir,day));
     const tsmSel=$("tsmSel").value;
     if(tsmSel!=="All"){
@@ -1252,7 +1327,7 @@ function renderIncentive(dir,day){
         dir.filter(r=>r.tsm===tsmSel),day);
     }else{
       const seedCodes=new Set(SEED_DSRS.map(r=>r.code));
-      const seedDir=dir.filter(r=>seedCodes.has(r.dsr));
+      const seedDir=dir.filter(r=>DEMO_MODE||seedCodes.has(r.dsr));
       const tsms=[...new Set(seedDir.map(r=>r.tsm).filter(Boolean))].sort((a,b)=>tsmRank(a)-tsmRank(b)||alphaCmp(a,b));
       const trows=tsms.map(t=>{ const inc=tsmIncentive(DATA,dir,t,day);
         return "<tr><td>"+esc(t)+"</td><td>"+seedDir.filter(r=>r.tsm===t).length+
@@ -1443,9 +1518,6 @@ function standardise(key,parsed){
 
 /* ================= UI ================= */
 const $=id=>document.getElementById(id);
-function refreshUserList(){
-  $("userList").innerHTML=USERS.map(u=>'<option value="'+esc(u.username)+'">'+esc(u.name)+'</option>').join("");
-}
 function dataStatusText(){
   const parts=FILE_DEFS.map(([k,label])=>label.split(" (")[0]+": "+DATA[k].length+" rows");
   return parts.join(" · ");
@@ -1497,14 +1569,16 @@ function render(){
     ["Today CTN","Today Value","Invoices","Prod Today"],
     ["CP %","Strike Rate %","LPPC","Drop Size CTN","Drop Size Value","Field Time (hrs)"]];
   const ints=new Set(["Universe","Prod MTD","Zero Purchase MTD","Invoices","Prod Today"]);
-  $("cards").innerHTML=rows.map(r=>'<div class="grid">'+r.map(k=>{
+  /* One flowing grid for all cards — separate group rows left
+     big blank slots beside short groups (e.g. RPD CTN alone). */
+  $("cards").innerHTML='<div class="grid">'+rows.flat().map(k=>{
     const v=m[k];
     const txt=v==null?"—":ints.has(k)?fmt(v,0)
       :fmt(v,(k==="Today Value"||k==="Drop Size Value")?0:
         k==="LPPC"?2:1)+(/%$/.test(k)?"%":"");
     const click=k==="Zero Purchase MTD"?' id="zeroCard" style="cursor:pointer" title="Tap for that day\'s zero purchase shops"':"";
     return '<div class="card"'+click+'><div class="l">'+esc(k)+'</div><div class="v">'+txt+'</div></div>';
-  }).join("")+"</div>").join("");
+  }).join("")+"</div>";
   const notes=[];
   if(!DATA.kpi.length) notes.push("CP % needs the KPI Monitoring file.");
   if(!DATA.penetration.length) notes.push("Strike Rate % needs the Penetration Report.");
@@ -1547,7 +1621,7 @@ function buildUploads(){
         $("st_"+k).textContent=rows.length+" rows loaded";
         msg.className="msg ok";
         msg.textContent=label+" saved to server ("+rows.length+" rows, "+n+" DSR payloads).";
-        refreshUserList(); render();
+        render();
       }catch(err){ msg.className="msg err"; msg.textContent=label+": "+err.message; }
     });
   }
@@ -1685,11 +1759,29 @@ async function enterDashboard(profile){
   $("loginView").classList.add("hidden");
   $("dashView").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
-  $("adminPanel").classList.toggle("hidden",!user.admin);
+  $("adminPanel").classList.toggle("hidden",!user.admin||DEMO_MODE);
   $("tsmBox").classList.toggle("hidden",!user.admin);
   $("townBox").classList.toggle("hidden",user.role==="dsr");
   $("dsrBox").classList.toggle("hidden",user.role==="dsr");
   buildUploads(); refreshSelectors(false); render(); updateReportBar();
+  hideSplash();
+}
+async function enterDemo(){
+  const out=generateDemoData();
+  DEMO_MODE=true;
+  user={id:"@demo",name:"Demo User",admin:true,role:"admin",
+        username:"@demo",tsm:"",dsr_code:""};
+  DATA=out.data; LAST_MONTH_SKU_BILL=out.baseline; DATA_NOTE=out.note;
+  $("loginErr").textContent="";
+  document.body.classList.remove("login-mode");
+  $("loginView").classList.add("hidden");
+  $("dashView").classList.remove("hidden");
+  $("logoutBtn").classList.remove("hidden");
+  $("adminPanel").classList.add("hidden"); // no uploads in demo
+  $("tsmBox").classList.remove("hidden");
+  $("townBox").classList.remove("hidden");
+  $("dsrBox").classList.remove("hidden");
+  refreshSelectors(false); render(); updateReportBar();
   hideSplash();
 }
 async function currentProfile(){
@@ -1700,7 +1792,6 @@ async function currentProfile(){
   return data;
 }
 function init(){
-  refreshUserList();
   if(!initSupabase()){
     $("loginErr").textContent="Setup pending: paste SUPABASE_URL and SUPABASE_ANON_KEY at the top of this file (see SETUP.md).";
     showLogin(); hideSplash();
@@ -1721,6 +1812,14 @@ function init(){
       showLogin(); hideSplash(); } },20000);
   }
   $("loginBtn").addEventListener("click",async()=>{
+    if(normUsername($("uid").value)==="demo"){
+      if(!isDemoLogin($("uid").value,$("pwd").value)){
+        $("loginErr").textContent="Wrong user name or password"; return; }
+      $("loginBtn").disabled=true; $("loginErr").textContent="Signing in …"; showSplash();
+      try{ await enterDemo(); }
+      catch(e){ $("loginErr").textContent=e.message; hideSplash(); }
+      $("loginBtn").disabled=false; return;
+    }
     if(!initSupabase()){ $("loginErr").textContent="Setup pending — see SETUP.md."; return; }
     $("loginBtn").disabled=true; $("loginErr").textContent="Signing in …"; showSplash();
     try{
@@ -1755,10 +1854,13 @@ function init(){
     $("fpBtn").disabled=false;
   });
   $("logoutBtn").addEventListener("click",async()=>{
-    fpSetEnabled(null); pendingProfile=null; updateFpUI(false);
+    const wasDemo=DEMO_MODE; DEMO_MODE=false;
+    if(!wasDemo){ fpSetEnabled(null); pendingProfile=null; }
+    updateFpUI(false);
     $("uid").value=""; $("pwd").value="";
-    if(sb) await sb.auth.signOut();
+    if(sb&&!wasDemo) await sb.auth.signOut();
     user=null; DATA={dump:[],universe:[],target:[],penetration:[],kpi:[],fieldtime:[]};
+    LAST_MONTH_SKU_BILL={dsr:{},tsm:{},area:{}}; DATA_NOTE="";
     $("dashView").classList.add("hidden");
     document.body.classList.remove("has-reportbar"); showLogin();
     $("logoutBtn").classList.add("hidden");
@@ -1789,7 +1891,7 @@ if(typeof module!=="undefined" && module.exports)
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
     todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,
-    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,groupDetail,DISTRIBUTOR_NAMES,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES};
+    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,groupDetail,DISTRIBUTOR_NAMES,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData};
 </script>
 </body>
 </html>
