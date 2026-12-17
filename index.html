@@ -19,7 +19,6 @@
   header{position:relative;text-align:center;margin-bottom:6px;padding:2px 0 0}
   #logoutBtn{position:absolute;top:6px;right:0}
   @media(max-width:560px){#logoutBtn{position:static;margin-top:10px}}
-  footer.datafoot{text-align:center;margin:22px 0 8px;padding:12px;border-top:1px solid rgba(255,255,255,.3)}
   .logo{line-height:0;text-align:center}
   .logo img{width:150px;max-width:42vw;height:auto}
   h1{margin:0;font-size:28px;line-height:1.15} h2{font-size:19px;margin:12px 0 6px}
@@ -191,7 +190,6 @@
     <div id="dashPane">
     <h2 id="dashTitle">Dashboard</h2>
     <div id="cards"></div>
-    <p class="small" id="cardNote"></p>
     </div>
 
     <div id="detailSection"></div>
@@ -209,7 +207,6 @@
         <div style="flex:0 0 auto"><button id="zeroDownloadBtn" type="button">⬇ Download Picture</button></div>
         <div style="flex:1 1 auto;align-self:center"><span class="small" id="zeroDownloadStatus" role="status"></span></div>
       </div>
-      <p class="small" id="zeroNote"></p>
       <div class="tblwrap"><table id="zeroTable"></table></div>
     </details>
 
@@ -222,10 +219,6 @@
       <div id="liveMap" aria-label="DSR live location map"></div>
       <div class="loclist" id="liveLocList"></div>
     </section>
-    <footer class="datafoot">
-      <div class="small" id="dataStatus"></div>
-      <p class="small" id="dataNote"></p>
-    </footer>
   </section>
 </div>
 
@@ -989,13 +982,6 @@ function sectionLabel(res,day){
   return "Today's Booking Section — "+weekdayName(day)+" "+day+
     " · Execution "+weekdayName(ex)+" "+ex+" ("+pjps+")";
 }
-function inferredNote(res,day){
-  const ex=res.executionDay||nextWorkingDay(day);
-  return "Execution section inferred from last "+weekdayName(ex)+
-    (res.inferredFrom.length?" ("+res.inferredFrom.join(", ")+")":"")+
-    " route — booking "+weekdayName(day)+" for "+weekdayName(ex)+
-    " execution.";
-}
 function bookingLabel(res,day){
   const ex=res.executionDay||nextWorkingDay(day);
   return "Today's Booking Section — "+weekdayName(day)+" "+day+
@@ -1367,13 +1353,6 @@ function renderIncentive(dir,day){
       html+=dsrSummaryTableHTML("All DSR Incentives",dir,seedDir,day);
     }
   }
-  html+='<p class="small">Month-end criteria (CP, SKU/Bill, priority brands, numeric) show '+
-    '"earned so far" only when already met; final incentive is at month end. Week 2 is '+
-    'in-progress until the 15th. Channel with no target for that DSR/team = n/a. '+
-    'CP = KPI % Prod Call (exact call-weighted: productive ÷ scheduled calls). '+
-    'LPPC = invoice lines ÷ productive invoices (MTD). SKU/Bill baseline = Nov 1–9 dump. '+
-    'UP% denominator: RT = Retail universe shops, PS = unique Perfect Store outlets in '+
-    'MTD dump (universe file has no PS flag), RT+PS = RT universe (PS is a subset of retail).</p>';
   el.innerHTML=html;
 }
 function renderBrandZero(dir,day,todayDay){
@@ -1408,9 +1387,6 @@ function renderBrandZero(dir,day,todayDay){
   if(brandZeroMode==="Today"&&!res.hasData&&!res.inferred){
     html+='<p class="small">No sales/route data for this date for the selected pool.</p>';
   }else{
-    if(brandZeroMode==="Today"&&res.inferred)
-      html+='<p class="small">'+esc(sectionLabel(res,todayDay))+
-        " · shops with no "+esc(brand)+" purchase MTD. "+esc(inferredNote(res,todayDay))+"</p>";
     html+='<p class="small"><b>'+esc(brand)+"</b>: "+fmt(res.zero.length,0)+
       " zero purchase shops out of "+fmt(res.universe,0)+
       (brandZeroMode==="Today"
@@ -1457,11 +1433,6 @@ function renderZeroSection(dir,day,mtdZero,todayDay){
     $("zeroTitle").textContent=res.inferred?
       "Zero Purchase Shops — "+bookingLabel(res,todayDay)+" ("+res.zero.length+")":
       "Zero Purchase Shops — "+todayDay+" ("+res.zero.length+")";
-    $("zeroNote").textContent=res.inferred?
-      sectionLabel(res,todayDay)+" · shops with no purchase MTD. "+
-      "Universe in today's booking section: "+res.universe+
-      " · bought MTD: "+res.bought+". "+inferredNote(res,todayDay):
-      "No route history for today's booking section for the selected pool.";
     lastZeroPicture={rows:res.zero,date:todayDay,statusId:"zeroDownloadStatus",
       title:res.inferred?
         "Zero Purchase Shops — "+bookingLabel(res,todayDay):
@@ -1476,8 +1447,6 @@ function renderZeroSection(dir,day,mtdZero,todayDay){
       (res.zero.length>cap?'<tr><td colspan="6">Showing first '+cap+" of "+res.zero.length+" rows.</td></tr>":"");
   }else{
     $("zeroTitle").textContent="Zero purchase shops MTD ("+mtdZero.length+")";
-    $("zeroNote").textContent="Universe shops with no purchase month-to-date. "+
-      "Tap the Zero Purchase MTD card or the Today button for that day's zero shops.";
     lastZeroPicture={rows:mtdZero,date:day,statusId:"zeroDownloadStatus",
       title:"Zero Purchase Shops MTD",
       subtitle:label+" · "+mtdZero.length+" zero purchase shops · up to "+day,
@@ -1546,10 +1515,6 @@ function standardise(key,parsed){
 
 /* ================= UI ================= */
 const $=id=>document.getElementById(id);
-function dataStatusText(){
-  const parts=FILE_DEFS.map(([k,label])=>label.split(" (")[0]+": "+DATA[k].length+" rows");
-  return parts.join(" · ");
-}
 function selectedCodes(){
   if(user.role==="dsr") return [user.id];
   const dir=dsrDirectory(DATA), who=$("dsrSel").value;
@@ -1587,10 +1552,6 @@ function render(){
   const dir=dsrDirectory(DATA);
   const {m,zero,brandRows}=computeMetrics(DATA,dir,selectedCodes(),day);
   $("headSub").textContent=user.name+"  |  data up to "+day;
-  $("dataStatus").textContent=dataStatusText();
-  $("dataNote").textContent=(DATA_NOTE?("Data: "+DATA_NOTE+" · "):"")+
-    "CP % = exact call-weighted (productive calls ÷ scheduled calls, KPI). "+
-    "LPPC = invoice lines ÷ productive invoices (MTD dump).";
   $("dashTitle").textContent="Dashboard  (Time Gone: "+Math.round(timeGone(day))+"%, Friday off)";
   const rows=[["Target CTN","Ach CTN","Ach %","RPD CTN"],
     ["Universe","Prod MTD","Zero Purchase MTD","Penetration %"],
@@ -1607,11 +1568,6 @@ function render(){
     const click=k==="Zero Purchase MTD"?' id="zeroCard" style="cursor:pointer" title="Tap for that day\'s zero purchase shops"':"";
     return '<div class="card"'+click+'><div class="l">'+esc(k)+'</div><div class="v">'+txt+'</div></div>';
   }).join("")+"</div>";
-  const notes=[];
-  if(!DATA.kpi.length) notes.push("CP % needs the KPI Monitoring file.");
-  if(!DATA.penetration.length) notes.push("Strike Rate % needs the Penetration Report.");
-  if(!DATA.fieldtime.length) notes.push("Field Time needs the In Field Time file (Reports > Visits Reports).");
-  $("cardNote").textContent=notes.join(" ");
   renderZeroSection(dir,day,zero,realToday);
   const zc=$("zeroCard");
   if(zc) zc.addEventListener("click",()=>{ zeroMode="Today"; render();
