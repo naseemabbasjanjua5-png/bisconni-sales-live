@@ -163,7 +163,7 @@
     <nav id="reportBar" aria-label="Reports">
       <button type="button" class="chip active" data-report="dashboard" aria-current="true">Dashboard</button>
       <button type="button" class="chip" data-report="tsm" data-detail-chip>TSM-wise</button>
-      <button type="button" class="chip" data-report="distributor" data-detail-chip>Distributor-wise</button>
+      <button type="button" class="chip" data-report="distributor" data-detail-chip>Town-wise</button>
       <button type="button" class="chip" data-report="dsr" data-detail-chip>DSR-wise</button>
       <button type="button" class="chip" data-report="brand">Brand-wise</button>
       <button type="button" class="chip" data-report="zero">Zero Purchase</button>
@@ -276,12 +276,22 @@ const SEED_DSRS = USERS.filter(u=>u.role==="dsr")
 /* Owner TSM order ("similarity") used in every people/shop list:
    Naseem, then Sufian, then Ali Hassan, then Irfan; alphabetical within team. */
 const TSM_ORDER=["Naseem Abbas","Muhammad Sufiyan Ashiq","Ali Hassan","Irfan Ul Moqtadar"];
-/* Town selector mirrors the TSM belt selector. */
+/* Belt town per TSM (live-location label fallback). The Town selector
+   itself lists every distributor town (15) — see availableTowns(). */
 const TSM_TOWN={"Naseem Abbas":"Hafizabad","Muhammad Sufiyan Ashiq":"Samundari","Ali Hassan":"Shahkot","Irfan Ul Moqtadar":"Jaranwala",
   "Demo TSM A":"Demo Town A","Demo TSM B":"Demo Town B"};
 const TOWN_TSM=Object.fromEntries(Object.entries(TSM_TOWN).map(([tsm,town])=>[town,tsm]));
 function townForTsm(tsm){ return TSM_TOWN[String(tsm||"").trim()]||"All"; }
-function tsmForTown(town){ return TOWN_TSM[String(town||"").trim()]||"All"; }
+/* Owning TSM for a selector town (one of the 15 distributor towns).
+   Belt names (Samundari/Shahkot) still resolve via TOWN_TSM. */
+function tsmForTown(town,dir){
+  const t=String(town||"").trim();
+  if(!t||t==="All") return "All";
+  const rows=dir||SEED_DSRS.map(r=>({dsr:r.code,tsm:r.tsm}));
+  const data=dir?DATA:{universe:[],dump:[]};
+  const hit=rows.find(r=>townForDsr(data,r.dsr||r.code)===t);
+  return hit?hit.tsm:(TOWN_TSM[t]||"All");
+}
 const SEED_CODES=new Set(SEED_DSRS.map(r=>r.code));
 const SEED_BY_CODE={}; SEED_DSRS.forEach(r=>SEED_BY_CODE[r.code]=r);
 function tsmRank(tsm){ const i=TSM_ORDER.indexOf(String(tsm||"").trim());
@@ -387,7 +397,7 @@ function generateDemoData(now){
           town:d.tsm==="Demo TSM A"?"Demo Town A":"Demo Town B",
           type:channel==="Wholesale"?"Wholesale":"Retail",
           sp:kind===1||kind===2?"PS":"NON-PS",
-          dist:"Demo Distributor "+((di%4)+1)};
+          dist:"Demo Distributor "+(di+1)};
         shopsByDsr[d.code].push(shop);
         data.universe.push([d.code,d.name,shop.code,shop.name,route,channel,shop.town,shop.type,shop.dist]);
       }
@@ -1037,6 +1047,29 @@ function distributorForDsr(data,code){
   if(m) return DISTRIBUTOR_NAMES[m[1]]||("Distributor "+m[1]);
   return "—";
 }
+/* Owner 18 Dec: jahan distributor name aata tha wahan town name.
+   Mapping derived from universe town per distributor code (each
+   distributor's shops sit in exactly one town), e.g. Kaynaat (52) =
+   Hafizabad. Display only — internal distributor codes/logic unchanged,
+   and rows stay separate per distributor even if towns ever repeat. */
+const DISTRIBUTOR_TOWNS={"13":"Sammundri","14":"Sangla Hill","16":"Dajkot",
+  "21":"Nankana Sahib","52":"Hafizabad","74":"Khurrianwala",
+  "114":"War Burton","140":"Shah Kot","168":"Jaranwala","184":"Manawala",
+  "189":"Pensera","195":"Tandlianwala","222":"Mandi Dhaba Singh",
+  "249":"More Khunda","499":"Khanqah Dogra"};
+function titleTown(t){
+  return String(t||"").trim().toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+}
+function townForDsr(data,code){
+  const m=String(code||"").match(/^D0*(\d+)OB\d+$/i);
+  if(m && DISTRIBUTOR_TOWNS[m[1]]) return DISTRIBUTOR_TOWNS[m[1]];
+  const counts={};
+  data.universe.forEach(r=>{ if(r[0]===code && r[6])
+    counts[r[6]]=(counts[r[6]]||0)+1; });
+  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+  if(top) return titleTown(top[0]);
+  return distributorForDsr(data,code);
+}
 /* Aggregate Target/Ach/Universe/Prod/Zero/CP for groups of DSR codes.
    keyFn(dirRow) -> group label. Universe/Prod are unique-shop sets per
    group, so group rows sum to the pool totals. Prod is credited to the
@@ -1048,8 +1081,11 @@ function groupDetail(data,dir,codes,day,keyFn){
   const rows=dir.filter(r=>codeSet.has(r.dsr)&&(DEMO_MODE||SEED_CODES.has(r.dsr)));
   const nameToCode={}; rows.forEach(r=>nameToCode[normName(r.name)]=r.dsr);
   const groups=new Map();
-  const grp=r=>{ const k=keyFn(r);
-    if(!groups.has(k)) groups.set(k,{label:k,dsrs:[],tsms:new Set(),target:0,ach:0,
+  const grp=r=>{ const kf=keyFn(r);
+    const k=(kf&&typeof kf==="object")?kf.key:kf;
+    const label=(kf&&typeof kf==="object")?kf.label:kf;
+    const sublabel=(kf&&typeof kf==="object")?(kf.sublabel||""):"";
+    if(!groups.has(k)) groups.set(k,{label,sublabel,dsrs:[],tsms:new Set(),target:0,ach:0,
       uni:new Set(),prodShops:new Set(),totalCall:0,prodCall:0,invoices:new Set(),lines:new Set()});
     return groups.get(k); };
   const byCode={}; rows.forEach(r=>byCode[r.dsr]=grp(r));
@@ -1066,7 +1102,7 @@ function groupDetail(data,dir,codes,day,keyFn){
     if(g){ g.totalCall+=r[2]||0; g.prodCall+=r[3]||0; } });
   return [...groups.values()].map(g=>{
     const prod=[...g.uni].filter(c=>poolBought.has(c)).length;
-    return {label:g.label,dsrs:g.dsrs,tsms:g.tsms,tsm:[...g.tsms].join(", "),
+    return {label:g.label,sublabel:g.sublabel,dsrs:g.dsrs,tsms:g.tsms,tsm:[...g.tsms].join(", "),
       dsrCount:g.dsrs.length,target:g.target,ach:g.ach,
       achPct:g.target?100*g.ach/g.target:0,universe:g.uni.size,prod,
       prodPct:g.uni.size?100*prod/g.uni.size:0,
@@ -1092,7 +1128,7 @@ function renderDetail(dir,day){
   const el=$("detailSection"); if(!el||!user) return;
   if(user.role==="dsr"){ el.innerHTML=""; return; }
   const codes=selectedCodes();
-  let html="<h2>"+(user.admin?"TSM-wise, Distributor-wise & DSR-wise Detail":"TSM-wise, Distributor & DSR Details")+"</h2>";
+  let html="<h2>"+(user.admin?"TSM-wise, Town-wise & DSR-wise Detail":"TSM-wise, Town & DSR Details")+"</h2>";
   const trows=groupDetail(DATA,dir,codes,day,r=>r.tsm||"—");
   html+=detailTableHTML("TSM-wise Detail",trows,[
     ["TSM",r=>esc(r.label)],
@@ -1108,9 +1144,11 @@ function renderDetail(dir,day){
       t=>t.totalCall?fmt(100*t.prodCall/t.totalCall,1)+"%":"—"],
     ["LPPC",r=>r.lppc==null?"—":fmt(r.lppc,2),
       t=>t.invoices?fmt(t.lines/t.invoices,2):"—"]],"tsmDetail");
-  const drows=groupDetail(DATA,dir,codes,day,r=>distributorForDsr(DATA,r.dsr));
-  html+=detailTableHTML(user.admin?"Distributor-wise Detail":"Distributor Details",drows,[
-    ["Distributor",r=>esc(r.label)],
+  const drows=groupDetail(DATA,dir,codes,day,r=>{ const dist=distributorForDsr(DATA,r.dsr);
+    return {key:dist,label:townForDsr(DATA,r.dsr),sublabel:dist}; });
+  html+=detailTableHTML(user.admin?"Town-wise Detail":"Town Details",drows,[
+    ["Town",r=>esc(r.label)],
+    ["Distributor",r=>esc(r.sublabel||"")],
     ["Target CTN",r=>fmt(r.target,1),t=>fmt(t.target,1)],
     ["Ach CTN",r=>fmt(r.ach,1),t=>fmt(t.ach,1)],
     ["Ach %",r=>fmt(r.achPct,1)+"%",t=>t.target?fmt(100*t.ach/t.target,1)+"%":"—"],
@@ -1515,25 +1553,50 @@ function standardise(key,parsed){
 
 /* ================= UI ================= */
 const $=id=>document.getElementById(id);
+/* Town selector options: every distributor town this login may see
+   (Admin all 15, TSM only his own towns), grouped in owner TSM order
+   Naseem -> Sufian -> Ali -> Irfan, alphabetical town within team. */
+function availableTowns(dir){
+  const byTown=new Map();
+  poolForUser(user,dir).forEach(r=>{
+    const town=townForDsr(DATA,r.dsr);
+    if(town&&town!=="—"&&!byTown.has(town)) byTown.set(town,r.tsm);
+  });
+  return [...byTown.entries()]
+    .sort((a,b)=>tsmRank(a[1])-tsmRank(b[1])||alphaCmp(a[0],b[0]))
+    .map(x=>x[0]);
+}
+/* DSR pool after TSM + Town selector filters (role scope first). */
+function selectorPool(dir){
+  let pool=poolForUser(user,dir);
+  if(user&&user.admin&&$("tsmSel").value&&$("tsmSel").value!=="All")
+    pool=pool.filter(r=>r.tsm===$("tsmSel").value);
+  if(user&&user.role!=="dsr"&&$("townSel").value&&$("townSel").value!=="All")
+    pool=pool.filter(r=>townForDsr(DATA,r.dsr)===$("townSel").value);
+  return pool;
+}
 function selectedCodes(){
   if(user.role==="dsr") return [user.id];
   const dir=dsrDirectory(DATA), who=$("dsrSel").value;
-  let pool=poolForUser(user,dir);
-  if(user.admin && $("tsmSel").value!=="All") pool=pool.filter(r=>r.tsm===$("tsmSel").value);
-  return who==="All"?pool.map(r=>r.dsr):[who];
+  const pool=selectorPool(dir);
+  return who==="All"||!who?pool.map(r=>r.dsr):[who];
 }
 function refreshSelectors(keep){
   const dir=dsrDirectory(DATA);
   const tsms=[...new Set(dir.map(r=>r.tsm).filter(Boolean))].sort((a,b)=>tsmRank(a)-tsmRank(b)||alphaCmp(a,b));
-  const curT=keep?$("tsmSel").value:"All", curD=keep?$("dsrSel").value:"All";
+  const curT=keep?$("tsmSel").value:"All", curD=keep?$("dsrSel").value:"All",
+        curTown=keep?$("townSel").value:"All";
   $("tsmSel").innerHTML=["All",...tsms].map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join("");
-  $("tsmSel").value=tsms.includes(curT)?curT:"All";
-  const towns=tsms.map(t=>TSM_TOWN[t]).filter(Boolean);
-  $("townSel").innerHTML=["All",...towns].map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join("");
-  $("townSel").value=user&&user.role==="tsm"?townForTsm(user.tsm):townForTsm($("tsmSel").value);
-  $("townSel").disabled=!!(user&&!user.admin);
-  let pool=poolForUser(user,dir);
-  if(user && user.admin && $("tsmSel").value!=="All") pool=pool.filter(r=>r.tsm===$("tsmSel").value);
+  const towns=availableTowns(dir);
+  $("townSel").innerHTML='<option value="All">All Towns</option>'+
+    towns.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join("");
+  $("townSel").value=towns.includes(curTown)?curTown:"All";
+  $("townSel").disabled=!!(user&&user.role==="dsr");
+  /* A chosen town owns the TSM selector; TSM login stays on his team. */
+  $("tsmSel").value=user&&user.role==="tsm"?user.tsm
+    :$("townSel").value!=="All"?tsmForTown($("townSel").value,dir)
+    :tsms.includes(curT)?curT:"All";
+  const pool=selectorPool(dir);
   $("dsrSel").innerHTML='<option value="All">All</option>'+
     pool.map(r=>'<option value="'+esc(r.dsr)+'">'+esc(r.dsr+" - "+r.name)+'</option>').join("");
   $("dsrSel").value=pool.some(r=>r.dsr===curD)?curD:"All";
@@ -2026,8 +2089,11 @@ function init(){
     if(lastZeroPicture) downloadZeroPictures(lastZeroPicture); });
   document.querySelectorAll("#reportBar .chip").forEach(c=>
     c.addEventListener("click",()=>showReport(c.dataset.report)));
-  $("tsmSel").addEventListener("change",()=>{ refreshSelectors(true); $("dsrSel").value="All"; render(); });
-  $("townSel").addEventListener("change",()=>{ $("tsmSel").value=tsmForTown($("townSel").value); refreshSelectors(true); $("dsrSel").value="All"; render(); });
+  /* Selecting a TSM resets Town to All Towns (his towns stay in the
+     list); selecting a town syncs TSM to that town's owner. Either
+     way the DSR selector resets and narrows to the new pool. */
+  $("tsmSel").addEventListener("change",()=>{ $("townSel").value="All"; $("dsrSel").value="All"; refreshSelectors(true); $("dsrSel").value="All"; render(); });
+  $("townSel").addEventListener("change",()=>{ if(user&&user.admin) $("tsmSel").value=tsmForTown($("townSel").value,dsrDirectory(DATA)); $("dsrSel").value="All"; refreshSelectors(true); $("dsrSel").value="All"; render(); });
   $("dsrSel").addEventListener("change",render);
   $("daySel").addEventListener("change",render);
 }
@@ -2039,8 +2105,8 @@ if(typeof module!=="undefined" && module.exports)
     usernameToEmail,profileToUser,splitDatasetForUpload,assembleData,
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
-    todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,
-    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,groupDetail,DISTRIBUTOR_NAMES,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData};
+    todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,availableTowns,selectorPool,selectedCodes,refreshSelectors,
+    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData};
 </script>
 </body>
 </html>
