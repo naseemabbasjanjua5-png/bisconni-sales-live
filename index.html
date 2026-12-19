@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=4').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=5').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -199,6 +199,7 @@
   <section id="dashView" class="hidden">
     <nav id="reportBar" aria-label="Reports">
       <button type="button" class="chip active" data-report="dashboard" aria-current="true">Dashboard</button>
+      <button type="button" class="chip" data-report="mvr">MVR</button>
       <button type="button" class="chip" data-report="tsm" data-detail-chip>TSM-wise</button>
       <button type="button" class="chip" data-report="distributor" data-detail-chip>Town-wise</button>
       <button type="button" class="chip" data-report="dsr" data-detail-chip>DSR-wise</button>
@@ -213,7 +214,6 @@
       <button type="button" class="chip" data-report="topZero">Top Zero</button>
       <button type="button" class="chip" data-report="visitTime" data-visit-chip>Visit Time</button>
       <button type="button" class="chip" data-report="stockAlert">Stock Alert</button>
-      <button type="button" class="chip" data-report="mvr">MVR</button>
     </nav>
 
     <details id="adminPanel" class="panel hidden">
