@@ -106,10 +106,23 @@
   #dashTitle,#tsmDetail,#distributorDetail,#dsrDetail,#brandSection,#zeroSection,
   #incentiveSection,#brandZeroSection,#liveLocationSection{scroll-margin-top:14px}
   /* Admin-only DSR live location (real OpenStreetMap via Leaflet) */
-  #liveMap,#routeMap{height:52vh;min-height:340px;border-radius:12px;overflow:hidden;background:#e8e3d8;z-index:0}
+  #routeMap{height:52vh;min-height:340px;border-radius:12px;overflow:hidden;background:#e8e3d8;z-index:0}
+  #liveMap{height:38vh;min-height:270px;max-height:420px;border-radius:12px;overflow:hidden;background:#e8e3d8;z-index:0}
   #liveMap .leaflet-pane,#routeMap .leaflet-pane{z-index:1}#liveMap .leaflet-top,#liveMap .leaflet-bottom,#routeMap .leaflet-top,#routeMap .leaflet-bottom{z-index:2}
+  /* Custom CSS pins (no external marker images — default Leaflet icon
+     images break in the APK/WebView, showing broken "Mark" images) */
+  .dsr-pin-wrap{background:transparent;border:none}
+  .dsr-pin{width:34px;height:34px;margin:0 auto;border-radius:50% 50% 50% 0;
+    transform:rotate(-45deg);background:#800000;border:3px solid #fff;
+    box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+  .dsr-pin span{transform:rotate(45deg);color:#fff;font-weight:800;font-size:15px;line-height:1;font-family:system-ui,Arial,sans-serif}
+  .dsr-pin.small{width:22px;height:22px;border-width:2px}
+  .dsr-pin.small span{font-size:11px}
+  .dsr-pin.dot{width:12px;height:12px;border-width:2px;border-radius:50%;transform:none}
+  .dsr-pin.dot span{display:none}
   .badge{font-weight:700;padding:2px 8px;border-radius:999px;font-size:12px}
   .badge.crit{background:#fde3e3;color:#b00020}.badge.low{background:#fff0d6;color:#9a5b00}.badge.ok{background:#e2f4e5;color:#177245}
+  .locdetailhead{margin:14px 2px 0;font-size:17px;color:#fff}
   .loclist{background:#fff;border-radius:12px;margin-top:8px;overflow:hidden}
   .locrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;color:#222;
     border:none;border-bottom:1px solid #f0e2e2;border-radius:0;padding:11px 12px;font-weight:400}
@@ -242,7 +255,8 @@
       <h2>DSR Live Location (Admin Only)</h2>
       <p class="small" id="liveLocNote">Loading locations…</p>
       <div id="liveMap" aria-label="DSR live location map"></div>
-      <div class="loclist" id="liveLocList"></div>
+      <h3 class="locdetailhead">DSR Detail</h3>
+      <div class="loclist" id="liveLocList"><div class="locrow">Loading locations…</div></div>
     </section>
   </section>
 </div>
@@ -1903,6 +1917,17 @@ async function loadVisitTimes(){
     v.last=r.recorded_at; v.points++; });
   renderVisitTime(dsrDirectory(DATA),day);
 }
+/* Custom Leaflet pin via divIcon — pure CSS, no icon image files. */
+function pinIcon(label,cls,small){
+  const txt=String(label==null?"":label).trim();
+  return L.divIcon({className:"dsr-pin-wrap",
+    html:'<div class="dsr-pin '+(cls||"")+(small?" small":"")+'"><span>'+esc(txt)+"</span></div>",
+    iconSize:small?[26,26]:[40,40],iconAnchor:small?[13,24]:[20,37],popupAnchor:[0,small?-22:-34]});
+}
+function pinInitial(name){
+  const m=String(name||"").trim().match(/[A-Za-z]/);
+  return m?m[0].toUpperCase():"D";
+}
 /* ---- Route History (Admin only; demo shows a sample route) ---- */
 let routeMap=null, routeLayer=null;
 function initRouteReport(){
@@ -1929,10 +1954,15 @@ function drawRoute(points,label){
   const latlngs=points.map(p=>[p.lat,p.lng]);
   routeLayer=L.layerGroup([
     L.polyline(latlngs,{color:"#800000",weight:4}),
-    ...points.map((p,i)=>L.circleMarker([p.lat,p.lng],
-      {radius:i===0||i===points.length-1?8:5,color:"#800000",fillColor:"#fff",fillOpacity:1})
-      .bindPopup("<b>Stop "+(i+1)+"</b><br>"+esc(p.time)+"<br>"
-        +Number(p.lat).toFixed(6)+", "+Number(p.lng).toFixed(6)))
+    ...points.map((p,i)=>{
+      const end=i===0||i===points.length-1;
+      const icon=end?pinIcon(i===0?"S":"E",i===0?"live":"",true)
+        :L.divIcon({className:"dsr-pin-wrap",html:'<div class="dsr-pin dot"></div>',
+            iconSize:[16,16],iconAnchor:[8,8],popupAnchor:[0,-8]});
+      return L.marker([p.lat,p.lng],{icon})
+        .bindPopup("<b>Stop "+(i+1)+"</b><br>"+esc(p.time)+"<br>"
+          +Number(p.lat).toFixed(6)+", "+Number(p.lng).toFixed(6));
+    })
   ]).addTo(map);
   map.fitBounds(latlngs,{padding:[36,36]});
   note.textContent=label;
@@ -2065,18 +2095,25 @@ function locStatus(updatedAt){
   if(age<60*60000) return {cls:"off",label:Math.round(age/60000)+" min ago"};
   return {cls:"off",label:new Date(updatedAt).toLocaleString()};
 }
+function locName(row){
+  const seed=SEED_BY_CODE[row.dsr_code];
+  if(seed&&seed.name) return seed.name;
+  const dir=USER_DIRECTORY.find(u=>u.username==="@" +row.username);
+  return (dir&&dir.name)||row.display_name||row.username;
+}
 function locTown(row){
+  try{ if(typeof DATA!=="undefined"&&DATA) return townForDsr(DATA,row.dsr_code); }catch(e){}
   const seed=SEED_BY_CODE[row.dsr_code];
   if(seed) return townForTsm(seed.tsm);
-  const dir=USER_DIRECTORY.find(u=>u.username==="@"+row.username);
+  const dir=USER_DIRECTORY.find(u=>u.username==="@" +row.username);
   return dir?townForTsm(dir.tsm):"";
+}
+function locDistributor(row){
+  try{ if(typeof DATA!=="undefined"&&DATA) return distributorForDsr(DATA,row.dsr_code); }catch(e){}
+  return "";
 }
 function ensureLiveMap(){
   if(liveMap||typeof L==="undefined") return liveMap;
-  try{ L.Icon.Default.mergeOptions({
-    iconUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon.png",
-    iconRetinaUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-    shadowUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-shadow.png"}); }catch(e){}
   liveMap=L.map("liveMap").setView([32.07,73.69],11); // Hafizabad
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     {maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(liveMap);
@@ -2095,13 +2132,14 @@ async function refreshLiveLocations(fit){
   for(const r of liveRows){
     seen.add(r.dsr_code); bounds.push([r.lat,r.lng]);
     const st=locStatus(r.updated_at);
-    const name=r.display_name||r.username;
-    const popup="<b>"+esc(name)+"</b><br>"+esc(locTown(r))+"<br>"+esc(st.label)
+    const name=locName(r);
+    const popup="<b>"+esc(name)+"</b><br>"+esc(locTown(r))+" · "+esc(locDistributor(r))+"<br>"+esc(st.label)
       +"<br>"+Number(r.lat).toFixed(6)+", "+Number(r.lng).toFixed(6);
+    const icon=pinIcon(pinInitial(name),st.cls,false);
     if(liveMarkers[r.dsr_code]){
-      liveMarkers[r.dsr_code].setLatLng([r.lat,r.lng]).setPopupContent(popup);
+      liveMarkers[r.dsr_code].setLatLng([r.lat,r.lng]).setIcon(icon).setPopupContent(popup);
     }else{
-      liveMarkers[r.dsr_code]=L.marker([r.lat,r.lng]).addTo(map)
+      liveMarkers[r.dsr_code]=L.marker([r.lat,r.lng],{icon}).addTo(map)
         .bindPopup(popup).on("click",()=>selectLiveDsr(r.dsr_code,false));
     }
   }
@@ -2119,9 +2157,9 @@ async function refreshLiveLocations(fit){
     const st=locStatus(r.updated_at);
     return '<button type="button" class="locrow'+(r.dsr_code===liveSelected?" selected":"")
       +'" data-loc-code="'+esc(r.dsr_code)+'"><span class="locdot '+st.cls+'"></span>'
-      +'<span class="locname"><b>'+esc(r.display_name||r.username)+'</b><span>'
-      +esc(locTown(r))+" · "+esc(r.dsr_code)+'</span></span>'
-      +'<span class="locwhen">'+esc(st.label)+'</span></button>';
+      +'<span class="locname"><b>'+esc(locName(r))+'</b><span>'
+      +esc(locTown(r))+" · "+esc(locDistributor(r))+'</span></span>'
+      +'<span class="locwhen">'+esc(st.label)+'<br>'+esc(new Date(r.updated_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))+'</span></button>';
   }).join("")||'<div class="locrow">No location received yet.</div>';
   list.querySelectorAll("[data-loc-code]").forEach(b=>
     b.addEventListener("click",()=>selectLiveDsr(b.dataset.locCode,true)));
