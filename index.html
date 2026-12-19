@@ -134,6 +134,28 @@
   .locrow .locname b{display:block;color:#800000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .locrow .locname span{display:block;font-size:12.5px;color:#555}
   .locrow .locwhen{flex:0 0 auto;font-size:12.5px;color:#555;text-align:right}
+  /* Market Visit Report (MVR): DSR entry + TSM/Admin view */
+  .mvrcounts{display:flex;gap:8px;margin:8px 0}
+  .mvrcounts .card{flex:1}
+  .mvrsearch{margin:8px 0}
+  .mvrshop{cursor:pointer}
+  .mvrstatus{flex:0 0 auto;font-weight:700;font-size:12.5px;padding:3px 10px;border-radius:999px}
+  .mvrstatus.done{background:#e2f4e5;color:#177245}
+  .mvrstatus.pending{background:#fff0d6;color:#9a5b00}
+  .mvrbrand{display:flex;align-items:center;gap:10px;background:#fff;color:#222;
+    border-bottom:1px solid #f0e2e2;padding:10px 12px}
+  .mvrbrand:last-child{border-bottom:none}
+  .mvrbrand .bname{flex:1 1 auto;font-weight:700;color:#800000;min-width:0}
+  .mvryn{display:flex;gap:6px;flex:0 0 auto}
+  .mvryn button{min-width:64px;padding:9px 0;background:#f3e2e2;color:#800000;border:1.5px solid #d9b8b8}
+  .mvryn button.sel-yes{background:#177245;color:#fff;border-color:#177245}
+  .mvryn button.sel-no{background:#b00020;color:#fff;border-color:#b00020}
+  .mvrupload{width:100%;margin-top:12px;padding:14px 10px;font-size:16px;background:#fff;color:#800000}
+  .mvrupload:disabled{opacity:.55}
+  .mvrback{margin:8px 0;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.5)}
+  .mvrbrandsum{font-size:12.5px;color:#444;margin-top:2px;line-height:1.5}
+  .mvrbrandsum .yes{color:#177245;font-weight:700}
+  .mvrbrandsum .no{color:#b00020;font-weight:700}
 </style>
 </head>
 <body>
@@ -191,6 +213,7 @@
       <button type="button" class="chip" data-report="topZero">Top Zero</button>
       <button type="button" class="chip" data-report="visitTime" data-visit-chip>Visit Time</button>
       <button type="button" class="chip" data-report="stockAlert">Stock Alert</button>
+      <button type="button" class="chip" data-report="mvr">MVR</button>
     </nav>
 
     <details id="adminPanel" class="panel hidden">
@@ -250,6 +273,7 @@
     <section id="topZeroSection" class="hidden"></section>
     <section id="visitTimeSection" class="hidden"></section>
     <section id="stockAlertSection" class="hidden"></section>
+    <section id="mvrSection" class="hidden"></section>
 
     <section id="liveLocationSection" class="hidden">
       <h2>DSR Live Location (Admin Only)</h2>
@@ -1997,7 +2021,237 @@ async function loadRoute(){
 function renderNewReports(dir,day){
   renderEndStock(dir,day); renderStockAlert(dir,day);
   renderDailyTarget(dir,day); renderTopZero(dir,day);
-  renderVisitTime(dir,day);
+  renderVisitTime(dir,day); renderMvr();
+}
+
+/* ================= MARKET VISIT REPORT (MVR) =================
+   DSR only entry: today's booking-section shops (same logic as
+   Today zero purchase), search, tap a shop, mark every brand
+   Yes/No (available at that shop or not), Upload. One row per
+   DSR + shop + day in mvr_visits (supabase/mvr.sql); re-upload
+   updates the same row. TSM sees his team's visits, Admin all.
+   Demo mode: dummy visits, upload stays on this screen only. */
+let mvrRows=null, mvrLoadedKey="", mvrOpenShop=null, mvrAnswers={};
+let mvrSearch="", mvrAdminSearch="", mvrMsg="", mvrErr="", mvrBusy=false;
+function mvrBrands(){
+  const brands=new Set();
+  DATA.dump.forEach(r=>{ if(r[8]) brands.add(canonBrand(r[8])); });
+  DATA.target.forEach(r=>{ if(r[3]) brands.add(canonBrand(r[3])); });
+  const pri=["Cocomo","Chocolatto","FLO","Rite","Novita","Cake Rusk","Day Dream","CW Plain Cake"];
+  return [...brands].sort((a,b)=>{
+    const pa=pri.indexOf(a), pb=pri.indexOf(b);
+    if(pa>=0||pb>=0) return (pa<0?99:pa)-(pb<0?99:pb);
+    return alphaCmp(a,b);
+  });
+}
+function mvrTodayShops(){
+  const code=user.dsr_code||user.id, day=toISODate(new Date());
+  const sec=todaySection(DATA,[code],day);
+  return {day,sec,shops:sortShopRows([...sec.seen.values()])};
+}
+function mvrDemoRows(day){
+  const brands=mvrBrands(), rows=[];
+  DEMO_DSRS.slice(0,4).forEach((d,di)=>{
+    const shops=DATA.universe.filter(r=>r[0]===d.code).slice(di*2,di*2+3);
+    shops.forEach((sh,si)=>{
+      const b={}; brands.forEach((br,bi)=>{ b[br]=((di+si+bi)%3)!==0; });
+      const t=new Date(); t.setHours(9+di,15+si*20,0,0);
+      rows.push({dsr_code:d.code,username:"demo",shop_code:sh[2],
+        shop_name:sh[3],town:sh[6],pjp:sh[4],visit_date:day,brands:b,
+        created_at:t.toISOString()});
+    });
+  });
+  return rows;
+}
+async function loadMvr(){
+  if(!user) return;
+  const isDsr=user.role==="dsr";
+  const day=isDsr?toISODate(new Date()):($("daySel").value||toISODate(new Date()));
+  const key=(DEMO_MODE?"demo":user.username)+"|"+day;
+  if(mvrRows&&mvrLoadedKey===key){ renderMvr(); return; }
+  if(DEMO_MODE){ mvrRows=mvrDemoRows(day); mvrLoadedKey=key; mvrErr=""; renderMvr(); return; }
+  if(!sb) return;
+  renderMvr();
+  let q=sb.from("mvr_visits").select("*").eq("visit_date",day);
+  if(isDsr) q=q.eq("dsr_code",user.dsr_code||user.id);
+  q=q.order("created_at",{ascending:false}).limit(2000);
+  const {data,error}=await q;
+  if(error){
+    mvrRows=[]; mvrLoadedKey=key;
+    mvrErr="MVR table not ready yet — run supabase/mvr.sql in Supabase. ("+error.message+")";
+  }else{
+    mvrRows=data||[]; mvrLoadedKey=key; mvrErr="";
+  }
+  renderMvr();
+}
+function mvrBrandSummary(brands){
+  const entries=Object.entries(brands||{});
+  if(!entries.length) return "";
+  const yes=entries.filter(([,v])=>v===true).map(([k])=>k);
+  const no=entries.filter(([,v])=>v!==true).map(([k])=>k);
+  return '<div class="mvrbrandsum">'
+    +(yes.length?'<span class="yes">✓ Available:</span> '+esc(yes.join(", ")):"")
+    +(yes.length&&no.length?"<br>":"")
+    +(no.length?'<span class="no">✗ Not available:</span> '+esc(no.join(", ")):"")
+    +"</div>";
+}
+function renderMvr(){
+  const el=$("mvrSection"); if(!el||!user) return;
+  if(user.role==="dsr") renderMvrDsr(el); else renderMvrView(el);
+}
+function renderMvrDsr(el){
+  const {day,sec,shops}=mvrTodayShops();
+  const doneByShop={};
+  (mvrRows||[]).forEach(r=>{ if(r.visit_date===day) doneByShop[r.shop_code]=r; });
+  const done=shops.filter(sh=>doneByShop[sh[2]]).length;
+  let html="<h2>Market Visit Report (MVR)</h2>"
+    +'<p class="small">'+esc(bookingLabel(sec,day))+"</p>";
+  if(mvrErr) html+='<div class="msg err">'+esc(mvrErr)+"</div>";
+  if(mvrMsg) html+='<div class="msg ok">'+esc(mvrMsg)+"</div>";
+  if(mvrOpenShop){
+    const sh=mvrOpenShop, brands=mvrBrands();
+    const answered=brands.filter(b=>mvrAnswers[b]===true||mvrAnswers[b]===false).length;
+    html+='<button type="button" class="mvrback" id="mvrBackBtn">← Back to shops</button>'
+      +'<div class="loclist"><div class="locrow"><span class="locname"><b>'
+      +esc(sh[3])+"</b><span>"+esc(sh[2])+" · "+esc(titleTown(sh[6]||""))
+      +" · "+esc(sh[4]||"")+"</span></span></div></div>"
+      +'<p class="small">Is each brand available at this shop? Mark Yes or No for every brand ('
+      +answered+" / "+brands.length+" marked).</p>"
+      +'<div class="loclist">'
+      +brands.map(b=>{
+        const v=mvrAnswers[b];
+        return '<div class="mvrbrand"><span class="bname">'+esc(b)+'</span>'
+          +'<span class="mvryn">'
+          +'<button type="button" data-mvr-brand="'+esc(b)+'" data-mvr-val="yes" class="'
+          +(v===true?"sel-yes":"")+'" aria-pressed="'+(v===true)+'">✓ Yes</button>'
+          +'<button type="button" data-mvr-brand="'+esc(b)+'" data-mvr-val="no" class="'
+          +(v===false?"sel-no":"")+'" aria-pressed="'+(v===false)+'">✗ No</button>'
+          +"</span></div>";
+      }).join("")
+      +"</div>"
+      +'<button type="button" class="mvrupload" id="mvrUploadBtn"'
+      +(mvrBusy||answered<brands.length?" disabled":"")+">"
+      +(mvrBusy?"Uploading…":"Upload")+"</button>";
+    el.innerHTML=html;
+    $("mvrBackBtn").addEventListener("click",()=>{
+      mvrOpenShop=null; mvrAnswers={}; mvrMsg=""; renderMvr(); });
+    el.querySelectorAll("[data-mvr-brand]").forEach(btn=>
+      btn.addEventListener("click",()=>{
+        mvrAnswers[btn.dataset.mvrBrand]=btn.dataset.mvrVal==="yes";
+        renderMvr();
+      }));
+    $("mvrUploadBtn").addEventListener("click",uploadMvr);
+    return;
+  }
+  const q=mvrSearch.trim().toLowerCase();
+  const list=shops.filter(sh=>!q||String(sh[3]).toLowerCase().includes(q)
+    ||String(sh[2]).toLowerCase().includes(q)
+    ||String(sh[4]||"").toLowerCase().includes(q));
+  html+='<div class="mvrcounts">'
+    +'<div class="card"><div class="l">Today\'s Shops</div><div class="v">'+shops.length+"</div></div>"
+    +'<div class="card"><div class="l">Done</div><div class="v">'+done+"</div></div>"
+    +'<div class="card"><div class="l">Pending</div><div class="v">'+(shops.length-done)+"</div></div>"
+    +"</div>"
+    +'<div class="mvrsearch"><input id="mvrSearch" type="search" placeholder="Search shop name or code" value="'
+    +esc(mvrSearch)+'"></div>';
+  if(!shops.length)
+    html+='<p class="small">No shops in today\'s booking section.</p>';
+  else if(!list.length)
+    html+='<p class="small">No shop matches your search.</p>';
+  else
+    html+='<div class="loclist">'+list.map(sh=>{
+      const isDone=!!doneByShop[sh[2]];
+      return '<button type="button" class="locrow mvrshop" data-mvr-shop="'+esc(sh[2])+'">'
+        +'<span class="locname"><b>'+esc(sh[3])+"</b><span>"+esc(sh[2])+" · "
+        +esc(titleTown(sh[6]||""))+" · "+esc(sh[4]||"")+"</span></span>"
+        +'<span class="mvrstatus '+(isDone?"done":"pending")+'">'
+        +(isDone?"✓ Done":"Pending")+"</span></button>";
+    }).join("")+"</div>";
+  el.innerHTML=html;
+  const search=$("mvrSearch");
+  search.addEventListener("input",()=>{
+    mvrSearch=search.value; renderMvr();
+    const s2=$("mvrSearch"); s2.focus();
+    s2.setSelectionRange(s2.value.length,s2.value.length);
+  });
+  el.querySelectorAll("[data-mvr-shop]").forEach(btn=>
+    btn.addEventListener("click",()=>{
+      const sh=shops.find(r=>r[2]===btn.dataset.mvrShop);
+      if(!sh) return;
+      mvrOpenShop=sh; mvrMsg="";
+      const prev=doneByShop[sh[2]];
+      mvrAnswers=prev&&prev.brands?{...prev.brands}:{};
+      renderMvr(); window.scrollTo({top:0,behavior:"auto"});
+    }));
+}
+async function uploadMvr(){
+  if(mvrBusy||!mvrOpenShop) return;
+  const brands=mvrBrands();
+  if(brands.some(b=>mvrAnswers[b]!==true&&mvrAnswers[b]!==false)){
+    mvrErr="Please mark Yes or No for every brand before Upload.";
+    renderMvr(); return;
+  }
+  const sh=mvrOpenShop, day=toISODate(new Date());
+  const row={dsr_code:user.dsr_code||user.id,
+    username:String(user.username||"").replace(/^@/,""),
+    shop_code:sh[2],shop_name:sh[3],town:sh[6]||"",pjp:sh[4]||"",
+    visit_date:day,brands:{...mvrAnswers}};
+  mvrBusy=true; mvrErr=""; renderMvr();
+  try{
+    if(DEMO_MODE){
+      mvrRows=(mvrRows||[]).filter(r=>!(r.dsr_code===row.dsr_code
+        &&r.shop_code===row.shop_code&&r.visit_date===day));
+      mvrRows.unshift({...row,created_at:new Date().toISOString()});
+    }else{
+      const {error}=await sb.from("mvr_visits")
+        .upsert(row,{onConflict:"dsr_code,shop_code,visit_date"});
+      if(error) throw error;
+      mvrRows=null; mvrLoadedKey="";
+      await loadMvr();
+    }
+    mvrMsg="Uploaded ✓ "+sh[3]+" — brand availability saved.";
+    mvrOpenShop=null; mvrAnswers={};
+  }catch(e){
+    mvrErr="Upload failed: "+(e&&e.message?e.message:e)
+      +" — check internet and try again.";
+  }
+  mvrBusy=false; renderMvr();
+}
+function renderMvrView(el){
+  const day=$("daySel").value||toISODate(new Date());
+  const dir=dsrDirectory(DATA);
+  const nameByCode={}; dir.forEach(r=>{ nameByCode[r.dsr]=r.name; });
+  const codes=new Set(selectedCodes());
+  let rows=(mvrRows||[]).filter(r=>r.visit_date===day&&codes.has(r.dsr_code));
+  const q=mvrAdminSearch.trim().toLowerCase();
+  if(q) rows=rows.filter(r=>String(r.shop_name||"").toLowerCase().includes(q)
+    ||String(r.shop_code||"").toLowerCase().includes(q)
+    ||String(nameByCode[r.dsr_code]||"").toLowerCase().includes(q)
+    ||String(r.town||"").toLowerCase().includes(q));
+  const timeTxt=t=>t?new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"";
+  let html="<h2>Market Visit Report (MVR)</h2>"
+    +'<p class="small">'+esc(day)+" · "+rows.length+" shop visit(s)"
+    +(DEMO_MODE?" · Demo dummy data":"")+"</p>";
+  if(mvrErr) html+='<div class="msg err">'+esc(mvrErr)+"</div>";
+  html+='<div class="mvrsearch"><input id="mvrAdminSearch" type="search" '
+    +'placeholder="Search shop, DSR or town" value="'+esc(mvrAdminSearch)+'"></div>';
+  if(!rows.length)
+    html+='<p class="small">No MVR visits for this date and selection yet.</p>';
+  else
+    html+='<div class="loclist">'+rows.map(r=>
+      '<div class="locrow"><span class="locname"><b>'+esc(r.shop_name||r.shop_code)
+      +"</b><span>"+esc(nameByCode[r.dsr_code]||r.dsr_code)+" · "
+      +esc(titleTown(r.town||""))+" · "+esc(r.pjp||"")+"</span>"
+      +mvrBrandSummary(r.brands)
+      +'</span><span class="locwhen">'+esc(timeTxt(r.created_at))+"</span></div>"
+    ).join("")+"</div>";
+  el.innerHTML=html;
+  const search=$("mvrAdminSearch");
+  search.addEventListener("input",()=>{
+    mvrAdminSearch=search.value; renderMvr();
+    const s2=$("mvrAdminSearch"); s2.focus();
+    s2.setSelectionRange(s2.value.length,s2.value.length);
+  });
 }
 
 /* ================= REPORT BOTTOM BAR (tab-lock) =================
@@ -2010,7 +2264,7 @@ const REPORT_PANES={dashboard:"dashPane",brand:"brandPane",zero:"zeroSection",
   liveLocation:"liveLocationSection",endStock:"endStockSection",
   route:"routeSection",dailyTarget:"dailyTargetSection",
   topZero:"topZeroSection",visitTime:"visitTimeSection",
-  stockAlert:"stockAlertSection"};
+  stockAlert:"stockAlertSection",mvr:"mvrSection"};
 const DETAIL_PANES={tsm:"tsmDetail",distributor:"distributorDetail",dsr:"dsrDetail"};
 let currentReport="dashboard";
 function reportAllowed(key){
@@ -2058,6 +2312,7 @@ function showReport(key){
   if(key==="liveLocation") openLiveLocation(); else stopLiveLocation();
   if(key==="route") initRouteReport();
   if(key==="visitTime") loadVisitTimes();
+  if(key==="mvr") loadMvr();
   window.scrollTo({top:0,behavior:"auto"});
 }
 function updateReportBar(){
@@ -2400,6 +2655,8 @@ function init(){
   $("logoutBtn").addEventListener("click",async()=>{
     const wasDemo=DEMO_MODE; DEMO_MODE=false;
     stopLocationSharing();
+    mvrRows=null; mvrLoadedKey=""; mvrOpenShop=null; mvrAnswers={};
+    mvrSearch=""; mvrAdminSearch=""; mvrMsg=""; mvrErr="";
     $("liveLocationSection").classList.add("hidden"); currentReport="dashboard";
     if(!wasDemo){ fpSetEnabled(null); pendingProfile=null; }
     updateFpUI(false);
@@ -2439,7 +2696,7 @@ if(typeof module!=="undefined" && module.exports)
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
     todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,availableTowns,selectorPool,selectedCodes,refreshSelectors,
-    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData};
+    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,mvrBrands};
 </script>
 </body>
 </html>
