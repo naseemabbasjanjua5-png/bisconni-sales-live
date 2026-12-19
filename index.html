@@ -145,6 +145,8 @@
   .mvrbrand{display:flex;align-items:center;gap:10px;background:#fff;color:#222;
     border-bottom:1px solid #f0e2e2;padding:10px 12px}
   .mvrbrand:last-child{border-bottom:none}
+  .mvrcat{background:#800000;color:#fff;font-weight:800;font-size:14px;
+    letter-spacing:.03em;padding:8px 12px}
   .mvrbrand .bname{flex:1 1 auto;font-weight:700;color:#800000;min-width:0}
   .mvryn{display:flex;gap:6px;flex:0 0 auto}
   .mvryn button{min-width:64px;padding:9px 0;background:#f3e2e2;color:#800000;border:1.5px solid #d9b8b8}
@@ -156,6 +158,7 @@
   .mvrbrandsum{font-size:12.5px;color:#444;margin-top:2px;line-height:1.5}
   .mvrbrandsum .yes{color:#177245;font-weight:700}
   .mvrbrandsum .no{color:#b00020;font-weight:700}
+  .mvrbrandsum .cat{color:#800000;font-weight:800}
 </style>
 </head>
 <body>
@@ -386,6 +389,15 @@ const BRAND_ALIASES = {"FLO Cake":"FLO","Chai Wala Cake":"CW Plain Cake",
   "Lotus Cake":"Lotus","Zeera":"Zeera Cookies",
   "Classic Chocolate Chip Cake":"Chocolate Chip Cake"};
 const canonBrand = s => BRAND_ALIASES[String(s||"").trim()] || String(s||"").trim();
+/* MVR brand categories (December target mapping), owner order:
+   Core, then Prime, then Cakes, then Others with Zeera Cookies last.
+   Any brand in the data but not in this map goes in Others, before Zeera. */
+const MVR_BRAND_CATEGORIES=[
+  {name:"Core",brands:["Cocomo","Chocolatto","Rite","Novita","Cake Rusk","Chocolate Chip"]},
+  {name:"Prime",brands:["Day Dream","Butter","Chip Hop","Digestive","Divine","Eclipse","Mi Amor","Perfetto"]},
+  {name:"Cakes",brands:["FLO","CW Plain Cake","Chocolate Chip Cake","Chocolate Coated Cake","Coffee Cake","Fudge Brownie","Lotus","Rollies","Very Strawberry"]},
+  {name:"Others",brands:["Zeera Cookies"]}
+];
 function cleanCode(s){ const v=String(s==null?"":s).trim().toUpperCase();
   return (v===""||v==="NAN"||v==="NONE") ? "" : v; }
 function num(v){ if(typeof v==="number") return isFinite(v)?v:0;
@@ -444,7 +456,7 @@ function generateDemoData(now){
   now=now||new Date();
   let seed=987654321;
   const rnd=()=>{ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; };
-  const brands=["Cocomo","Cake Rusk","Day Dream","CW Plain Cake","Chocolatto","FLO","Rite"];
+  const brands=MVR_BRAND_CATEGORIES.flatMap(g=>g.brands);
   const routes=["Demo Route A","Demo Route B","Demo Route C","Demo Route D","Demo Route E","Demo Route F"];
   const wdRoute={0:0,1:1,2:2,3:3,4:4,6:5}; // Fri off
   const data={dump:[],universe:[],target:[],penetration:[],kpi:[],fieldtime:[]};
@@ -2033,16 +2045,25 @@ function renderNewReports(dir,day){
    Demo mode: dummy visits, upload stays on this screen only. */
 let mvrRows=null, mvrLoadedKey="", mvrOpenShop=null, mvrAnswers={};
 let mvrSearch="", mvrAdminSearch="", mvrMsg="", mvrErr="", mvrBusy=false;
+function mvrBrandGroups(source){
+  const present=new Set();
+  const add=b=>{ const c=canonBrand(b); if(c) present.add(c); };
+  if(source) source.forEach(add);
+  else{
+    MVR_BRAND_CATEGORIES.forEach(g=>g.brands.forEach(add));
+    DATA.dump.forEach(r=>{ if(r[8]) add(r[8]); });
+    DATA.target.forEach(r=>{ if(r[3]) add(r[3]); });
+  }
+  const mapped=new Set(MVR_BRAND_CATEGORIES.flatMap(g=>g.brands));
+  const groups=MVR_BRAND_CATEGORIES.slice(0,3).map(g=>({
+    name:g.name,brands:g.brands.filter(b=>present.has(b))}));
+  const extras=[...present].filter(b=>!mapped.has(b)).sort(alphaCmp);
+  const others=[...extras,...(present.has("Zeera Cookies")?["Zeera Cookies"]:[])];
+  if(others.length) groups.push({name:"Others",brands:others});
+  return groups.filter(g=>g.brands.length);
+}
 function mvrBrands(){
-  const brands=new Set();
-  DATA.dump.forEach(r=>{ if(r[8]) brands.add(canonBrand(r[8])); });
-  DATA.target.forEach(r=>{ if(r[3]) brands.add(canonBrand(r[3])); });
-  const pri=["Cocomo","Chocolatto","FLO","Rite","Novita","Cake Rusk","Day Dream","CW Plain Cake"];
-  return [...brands].sort((a,b)=>{
-    const pa=pri.indexOf(a), pb=pri.indexOf(b);
-    if(pa>=0||pb>=0) return (pa<0?99:pa)-(pb<0?99:pb);
-    return alphaCmp(a,b);
-  });
+  return mvrBrandGroups().flatMap(g=>g.brands);
 }
 function mvrTodayShops(){
   const code=user.dsr_code||user.id, day=toISODate(new Date());
@@ -2085,14 +2106,17 @@ async function loadMvr(){
   renderMvr();
 }
 function mvrBrandSummary(brands){
-  const entries=Object.entries(brands||{});
-  if(!entries.length) return "";
-  const yes=entries.filter(([,v])=>v===true).map(([k])=>k);
-  const no=entries.filter(([,v])=>v!==true).map(([k])=>k);
+  const values={};
+  Object.entries(brands||{}).forEach(([k,v])=>{
+    const b=canonBrand(k); if(b) values[b]=v===true;
+  });
+  const keys=Object.keys(values);
+  if(!keys.length) return "";
   return '<div class="mvrbrandsum">'
-    +(yes.length?'<span class="yes">✓ Available:</span> '+esc(yes.join(", ")):"")
-    +(yes.length&&no.length?"<br>":"")
-    +(no.length?'<span class="no">✗ Not available:</span> '+esc(no.join(", ")):"")
+    +mvrBrandGroups(keys).map(g=>'<div><span class="cat">'+esc(g.name)+':</span> '
+      +g.brands.map(b=>'<span class="'+(values[b]?"yes":"no")+'">'
+        +(values[b]?"✓ ":"✗ ")+esc(b)+"</span>").join(", ")
+      +"</div>").join("")
     +"</div>";
 }
 function renderMvr(){
@@ -2118,16 +2142,18 @@ function renderMvrDsr(el){
       +'<p class="small">Is each brand available at this shop? Mark Yes or No for every brand ('
       +answered+" / "+brands.length+" marked).</p>"
       +'<div class="loclist">'
-      +brands.map(b=>{
-        const v=mvrAnswers[b];
-        return '<div class="mvrbrand"><span class="bname">'+esc(b)+'</span>'
-          +'<span class="mvryn">'
-          +'<button type="button" data-mvr-brand="'+esc(b)+'" data-mvr-val="yes" class="'
-          +(v===true?"sel-yes":"")+'" aria-pressed="'+(v===true)+'">✓ Yes</button>'
-          +'<button type="button" data-mvr-brand="'+esc(b)+'" data-mvr-val="no" class="'
-          +(v===false?"sel-no":"")+'" aria-pressed="'+(v===false)+'">✗ No</button>'
-          +"</span></div>";
-      }).join("")
+      +mvrBrandGroups(brands).map(g=>'<div class="mvrcat">'+esc(g.name)+"</div>"
+        +g.brands.map(b=>{
+          const v=mvrAnswers[b];
+          return '<div class="mvrbrand"><span class="bname">'+esc(b)+'</span>'
+            +'<span class="mvryn">'
+            +'<button type="button" data-mvr-brand="'+esc(b)+'" data-mvr-val="yes" class="'
+            +(v===true?"sel-yes":"")+'" aria-pressed="'+(v===true)+'">✓ Yes</button>'
+            +'<button type="button" data-mvr-brand="'+esc(b)+'" data-mvr-val="no" class="'
+            +(v===false?"sel-no":"")+'" aria-pressed="'+(v===false)+'">✗ No</button>'
+            +"</span></div>";
+        }).join("")
+      ).join("")
       +"</div>"
       +'<button type="button" class="mvrupload" id="mvrUploadBtn"'
       +(mvrBusy||answered<brands.length?" disabled":"")+">"
@@ -2696,7 +2722,7 @@ if(typeof module!=="undefined" && module.exports)
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
     todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,availableTowns,selectorPool,selectedCodes,refreshSelectors,
-    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,mvrBrands};
+    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary};
 </script>
 </body>
 </html>
