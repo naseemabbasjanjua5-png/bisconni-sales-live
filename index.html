@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=23').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=24').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -267,24 +267,6 @@
   @media(prefers-reduced-motion:reduce){.sk{animation:none}
     #reportBar .navtab,.reportcard{transition:none}}
 
-  #updateBanner{display:none;background:#fff8e6;color:#5c4300;border:1px solid #d9a441;
-    border-radius:16px;padding:12px 14px;margin:10px 0;align-items:center;gap:10px;
-    box-shadow:0 4px 14px rgba(60,0,0,.14)}
-  #updateBanner.show{display:flex}
-  #updateBanner .ut{flex:1;font-size:14.5px;font-weight:700;line-height:1.3}
-  #updateBannerBtn{text-decoration:none;display:inline-block}
-  #updateHelp{display:none;background:#fff;color:#333;border:1px solid #d9a441;
-    border-radius:16px;padding:12px 16px;margin:0 0 12px;font-size:14.5px;line-height:1.45}
-  #updateHelp.show{display:block}
-  #updateHelp b{color:#800000}
-  #updateHelp ol{margin:8px 0 4px;padding-left:22px}
-  #updateHelp li{margin:5px 0}
-  #updateBannerBtn,#updateBtn{background:#800000;color:#fff;border-radius:999px;
-    padding:11px 18px;font-size:14.5px;white-space:nowrap}
-  .updatebox{background:#fff;color:#222;border:1px solid #ead9c8;border-radius:18px;
-    padding:16px 14px;margin:10px 0 14px;box-shadow:0 4px 14px rgba(60,0,0,.14)}
-  .updatebox .ut{font-size:17px;font-weight:800;color:#2b2118}
-  .updatebox .ud{font-size:13.5px;color:#7a6a5f;margin:4px 0 12px;line-height:1.35}
   /* Catalogue: full brand picture cards, tap expands SKUs */
   .catchips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
   .catchip{flex:0 0 auto;border-radius:999px;background:#fff;color:#800000;
@@ -395,24 +377,6 @@
     </div>
 
     <div id="dashPane">
-    <div id="updateBanner" role="status">
-      <div class="ut" id="updateBannerText">New APK version is available</div>
-      <a id="updateBannerBtn" href="Bisconni-Sales.apk" download="Bisconni-Sales.apk">Download Update</a>
-    </div>
-    <div id="updateHelp" role="status">
-      <b>Update install karne ka tareeqa:</b>
-      <ol>
-        <li><b>Download Update</b> dabayen — file background mein download hogi.</li>
-        <li>Screen ke upar se neeche swipe karke <b>notification</b> kholen aur
-            <b>Bisconni-Sales.apk</b> par tap karen.</li>
-        <li><b>Install</b> dabayen. Agar phone ijazat mange to
-            <b>Allow / Settings &gt; Install unknown apps</b> on karke wapas ayen.</li>
-        <li>Notification na mile to phone ke <b>Files &gt; Downloads</b> folder se
-            <b>Bisconni-Sales.apk</b> kholen.</li>
-        <li>File na khule to purani Bisconni-Sales.apk delete karke
-            <b>Download Update</b> dobara dabayen.</li>
-      </ol>
-    </div>
     <h2 id="dashTitle">Dashboard</h2>
     <div id="cards"></div>
     </div>
@@ -432,11 +396,6 @@
       <h2>More</h2>
       <h2>More Reports</h2>
       <div id="moreCards" class="reportcards"></div>
-      <div class="updatebox">
-        <div class="ut">App Update</div>
-        <div class="ud" id="updateStatus">Update check karne ke liye button dabayen.</div>
-        <button type="button" id="updateBtn">Check for Update</button>
-      </div>
     </section>
 
     <div id="detailSection"></div>
@@ -2947,114 +2906,10 @@ function renderCatalogue(){
     search.addEventListener("input",()=>{ catQuery=search.value; renderCatalogue(); }); }
 }
 
-/* ================= IN-APP APK UPDATE =================
-   Hosted version.json + APK sit beside this page on GitHub Pages.
-   APK v1.7+ bridge reports its versionCode and installs directly.
-   Older APKs (v1.4-v1.6, no install bridge) download the real
-   hosted .apk file: the WebView DownloadListener hands it to
-   Android DownloadManager (Downloads folder + notification), and
-   the DSR taps the notification to install — no Admin sharing.
-   Browser/PWA users get the same direct .apk download. */
-let appUpdateInfo=null;
-function currentAppVersionCode(){
-  try{
-    if(window.AndroidBridge&&AndroidBridge.getVersionCode)
-      return Number(AndroidBridge.getVersionCode())||0;
-    if(window.AndroidBridge) return 7; /* v1.6 or older: no update bridge */
-  }catch(e){}
-  return null; /* browser/PWA */
-}
-async function checkAppUpdate(manual){
-  const status=$("updateStatus");
-  try{
-    const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
-    if(!r.ok) throw new Error("version file not found");
-    const info=await r.json();
-    appUpdateInfo=info;
-    const cur=currentAppVersionCode();
-    const newer=cur!==null&&Number(info.versionCode)>cur;
-    const banner=$("updateBanner");
-    if(banner) banner.classList.toggle("show",!!newer);
-    if(newer) $("updateBannerText").textContent="New APK version is available";
-    const ubb=$("updateBannerBtn");
-    if(ubb) ubb.href=new URL(info.apkUrl||"Bisconni-Sales.apk",location.href).href;
-    if(status) status.textContent=newer
-      ? "Update available: v"+info.versionName+(info.notes?" — "+info.notes:"")
-      : cur===null
-        ? "Latest app v"+info.versionName+" download kar sakte hain."
-        : "App up to date hai (v"+info.versionName+").";
-    const btn=$("updateBtn");
-    if(btn) btn.textContent=(newer||cur===null)?"Download Update v"+info.versionName:"Check for Update";
-    return info;
-  }catch(e){
-    if(manual&&status) status.textContent="Update check nahi hua — internet check karen.";
-    return null;
-  }
-}
-async function downloadAppUpdate(){
-  const status=$("updateStatus");
-  const info=appUpdateInfo||await checkAppUpdate(true);
-  if(!info) return;
-  const cur=currentAppVersionCode();
-  if(cur!==null&&Number(info.versionCode)<=cur){
-    if(status) status.textContent="App up to date hai (v"+info.versionName+")."; return;
-  }
-  try{
-    if(status) status.textContent="Update download ho raha hai…";
-    if(!(window.AndroidBridge&&AndroidBridge.installApk)){
-      /* v1.4-v1.6 WebView / browser: real .apk file download.
-         Clean URL (no ?t= query) so DownloadManager saves it as
-         Bisconni-Sales.apk and tapping it opens the installer.
-         Show the install steps on the dashboard (visible here,
-         not only in the hidden More tab). */
-      const help=$("updateHelp"); if(help) help.classList.add("show");
-      const apkUrl=new URL(info.apkUrl||"Bisconni-Sales.apk",location.href);
-      const a=document.createElement("a");
-      a.href=apkUrl.href; a.download="Bisconni-Sales.apk";
-      document.body.appendChild(a); a.click(); a.remove();
-      if(status) status.textContent="Update download ho raha hai — upar "
-        +"notification par tap karke Install karen, ya Files > Downloads "
-        +"se Bisconni-Sales.apk kholen.";
-      return;
-    }
-    const r=await fetch(info.apk+"?t="+Date.now(),{cache:"no-store"});
-    if(!r.ok) throw new Error("APK file not found");
-    const b64=(await r.text()).replace(/\s+/g,"");
-    if(window.AndroidBridge&&AndroidBridge.installApk){
-      const ok=AndroidBridge.installApk(b64);
-      if(status) status.textContent=ok
-        ? "Install screen khul gayi hai — Install dabayen."
-        : "Phone Settings mein is app ko install permission dein, phir dobara Update dabayen.";
-      return;
-    }
-    const bin=atob(b64), bytes=new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
-    const url=URL.createObjectURL(new Blob([bytes],
-      {type:"application/vnd.android.package-archive"}));
-    const a=document.createElement("a");
-    a.href=url; a.download="Bisconni-Sales.apk"; document.body.appendChild(a);
-    a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
-    if(status) status.textContent="APK download ho gaya — file khol kar Install karen.";
-  }catch(e){
-    if(status) status.textContent="Update download nahi hua: "+e.message;
-  }
-}
 function showSkeleton(){ document.body.classList.add("loading"); }
 function hideSkeleton(){ document.body.classList.remove("loading"); }
 function setActiveChip(key){
   const nav=navKeyFor(key);
-  const ub=$("updateBtn"); if(ub) ub.addEventListener("click",async()=>{
-    const info=await checkAppUpdate(true);
-    const cur=currentAppVersionCode();
-    if(info&&(cur===null||Number(info.versionCode)>cur)) downloadAppUpdate();
-  });
-  const ubb=$("updateBannerBtn"); if(ubb&&!ubb.dataset.bound){ ubb.dataset.bound="1";
-    ubb.addEventListener("click",e=>{
-      const help=$("updateHelp"); if(help) help.classList.add("show");
-      if(window.AndroidBridge&&AndroidBridge.installApk){
-        e.preventDefault(); downloadAppUpdate();
-      } /* else: let the real <a download> fire DownloadManager */
-    }); }
   document.querySelectorAll("#reportBar .navtab").forEach(c=>{
     const on=c.dataset.nav===nav;
     c.classList.toggle("active",on);
@@ -3481,7 +3336,6 @@ async function enterDashboard(profile){
   $("townBox").classList.toggle("hidden",user.role==="dsr");
   $("dsrBox").classList.toggle("hidden",user.role==="dsr");
   buildUploads(); refreshSelectors(false); render(); updateReportBar();
-  checkAppUpdate(false);
   if(user.admin) loadDeviceLockAdmin();
   startLocationSharing();
   hideSplash();
