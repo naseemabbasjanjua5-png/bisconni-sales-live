@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=24').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=25').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -44,6 +44,7 @@
   .msg{margin:10px 0;font-size:14px}.err{color:#ffd7d7;font-weight:600}.ok{color:#d8ffd8}
   .small{font-size:13px;opacity:.92}
   .hidden{display:none!important}
+  body[data-report="dashboard"] #reportsPane,body[data-report="dashboard"] #morePane,body[data-report="dashboard"] #cataloguePane,body[data-report="dashboard"] #detailSection,body[data-report="dashboard"] #brandPane,body[data-report="dashboard"] #zeroSection,body[data-report="dashboard"] #incentiveSection,body[data-report="dashboard"] #brandZeroSection,body[data-report="dashboard"] #endStockSection,body[data-report="dashboard"] #routeSection,body[data-report="dashboard"] #dailyTargetSection,body[data-report="dashboard"] #topZeroSection,body[data-report="dashboard"] #visitTimeSection,body[data-report="dashboard"] #stockAlertSection,body[data-report="dashboard"] #mvrSection,body[data-report="dashboard"] #bestDsrSection,body[data-report="dashboard"] #liveLocationSection{display:none!important}
   details summary{cursor:pointer;font-weight:700}
   #brandTable th,#brandTable td{padding:7px 8px}
   /* Freeze first column in every report table (brand, detail, zero,
@@ -292,7 +293,7 @@
   .skurow .sp{margin-left:auto;font-weight:900;color:#800000;white-space:nowrap}
 </style>
 </head>
-<body>
+<body data-report="dashboard">
 <div id="splash" aria-hidden="true"><div class="brandlogo splashlogo"></div><div class="splash-spin"></div></div>
 <noscript><style>#splash{display:none}#loginView{display:block!important}.wrap{min-height:100dvh;display:flex;flex-direction:column;justify-content:center}</style></noscript>
 <div class="wrap">
@@ -379,6 +380,7 @@
     <div id="dashPane">
     <h2 id="dashTitle">Dashboard</h2>
     <div id="cards"></div>
+    <div id="dashBest"></div>
     </div>
 
     <section id="reportsPane" class="hidden">
@@ -398,14 +400,14 @@
       <div id="moreCards" class="reportcards"></div>
     </section>
 
-    <div id="detailSection"></div>
+    <div id="detailSection" class="hidden"></div>
 
-    <div id="brandPane">
+    <div id="brandPane" class="hidden">
     <h2 id="brandSection">Brand-wise Target vs Ach (CTN) and Productivity</h2>
     <div class="tblwrap"><table id="brandTable"></table></div>
     </div>
 
-    <details class="panel" id="zeroSection">
+    <details class="panel hidden" id="zeroSection">
       <summary id="zeroTitle">Zero purchase shops MTD</summary>
       <div class="row" style="margin:8px 0">
         <div style="flex:0 0 auto"><button id="zeroModeToday" type="button">Today</button></div>
@@ -416,8 +418,8 @@
       <div class="tblwrap"><table id="zeroTable"></table></div>
     </details>
 
-    <div id="incentiveSection"></div>
-    <div id="brandZeroSection"></div>
+    <div id="incentiveSection" class="hidden"></div>
+    <div id="brandZeroSection" class="hidden"></div>
 
     <section id="endStockSection" class="hidden"></section>
     <section id="routeSection" class="hidden">
@@ -2173,6 +2175,8 @@ function renderBestDsr(dir,day){
     }));
   const dl=$("bestHeroDownload");
   if(dl&&rows.length) dl.addEventListener("click",()=>downloadBestHeroPicture(rows[0],beltLabel,day));
+  const dashBest=$("dashBest"),hero=el.querySelector(".besthero");
+  if(dashBest){ dashBest.innerHTML=hero?hero.outerHTML:""; const b=dashBest.querySelector(".besthero-download"),st=dashBest.querySelector(".besthero-dlstatus"); if(b)b.remove(); if(st)st.remove(); }
 }
 /* Downloadable picture of ONLY the #1 Current Best Achiever card
    (1080x1080 PNG, canvas — same save routes as Zero Purchase:
@@ -2919,6 +2923,7 @@ function setActiveChip(key){
 function applyReportTab(){
   if(!reportAllowed(currentReport)) currentReport="dashboard";
   const key=currentReport;
+  document.body.dataset.report=key;
   for(const [k,id] of Object.entries(REPORT_PANES)){
     const el=$(id); if(el) el.classList.toggle("hidden",k!==key);
   }
