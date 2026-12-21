@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=10').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=11').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -191,7 +191,12 @@
   .bestkpi{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f6eaea;font-size:13.5px}
   .bestwhy{font-size:13px;color:#444;margin-top:8px;line-height:1.5}
   /* Option 3 Big Photo Hero — Current Best Achiever (Naveed) */
-  .besthero{display:flex;background:linear-gradient(160deg,#6d0000,#800000 55%,#5c0000);color:#fff;border-radius:16px;overflow:hidden;margin:10px 0 14px;box-shadow:0 6px 20px rgba(0,0,0,.25);min-height:420px}
+  .besthero{background:linear-gradient(160deg,#6d0000,#800000 55%,#5c0000);color:#fff;border-radius:16px;overflow:hidden;margin:10px 0 14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  .besthero-heading{text-align:center;padding:16px 12px 13px;border-bottom:2px solid #d4af37;line-height:1.22}
+  .besthero-heading div:first-child{font-size:25px;font-weight:900;letter-spacing:.03em}
+  .besthero-heading div:nth-child(2){color:#f2c94c;font-size:20px;font-weight:900}
+  .besthero-heading div:nth-child(3){color:#f7e8d0;font-size:16px;font-weight:700}
+  .besthero-main{display:flex;min-height:420px}
   .besthero-info{flex:1 1 52%;padding:18px 16px;display:flex;flex-direction:column;justify-content:center;min-width:0}
   .besthero-rank{align-self:flex-start;background:#d4af37;color:#5c0000;font-weight:900;letter-spacing:.06em;padding:6px 16px;border-radius:999px;font-size:14px}
   .besthero-title{color:#f2c94c;font-weight:900;letter-spacing:.04em;font-size:17px;line-height:1.25;margin-top:16px;text-transform:uppercase}
@@ -208,7 +213,7 @@
   .besthero-dlstatus{margin-top:8px;font-size:12.5px;color:#f7e8d0;min-height:16px}
   .besthero-photo{flex:1 1 48%;border-left:5px solid #d4af37;min-width:0}
   .besthero-photo img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 16%}
-  @media (max-width:430px){.besthero{min-height:300px}.besthero-name{font-size:27px}.besthero-title{font-size:14px}.besthero-info{padding:14px 12px}}
+  @media (max-width:430px){.besthero-main{min-height:300px}.besthero-heading div:first-child{font-size:22px}.besthero-heading div:nth-child(2){font-size:17px}.besthero-heading div:nth-child(3){font-size:14px}.besthero-name{font-size:27px}.besthero-title{font-size:14px}.besthero-info{padding:14px 12px}}
 </style>
 </head>
 <body>
@@ -2019,11 +2024,10 @@ function renderBestDsr(dir,day){
     +'<p class="small">Ranking 1 to down, % only. Tap a DSR name for KPI detail. '
     +"Score: Ach 35 + CP 25 + UP 20 + LPPC 10 + Strike 10.</p>"
     +((rows.length&&DSR_PHOTOS[rows[0].dsr])
-      ?'<div class="besthero"><div class="besthero-info">'
+      ?'<div class="besthero"><div class="besthero-heading"><div>Bisconni</div><div>Best DSR FMO December-26</div><div>Kaynaat Traders-Hafizabad</div></div><div class="besthero-main"><div class="besthero-info">'
         +'<div class="besthero-rank">RANK #1</div>'
         +'<div class="besthero-title">Current Best<br>Achiever</div>'
         +'<div class="besthero-name">'+esc(rows[0].name)+"</div>"
-        +'<div class="besthero-sub">'+beltLabel+"<br>December</div>"
         +'<div class="besthero-score"><span>SCORE</span><b>'+fmt(rows[0].score,1)+"</b></div>"
         +'<div class="besthero-kpis">'
         +'<div class="besthero-kpi"><span>Ach</span><b>'+fmt(rows[0].kpi.ach,1)+"%</b></div>"
@@ -2033,7 +2037,7 @@ function renderBestDsr(dir,day){
         +"</div>"
         +'<button type="button" class="besthero-download" id="bestHeroDownload">⬇ Download Picture</button>'
         +'<div class="besthero-dlstatus" id="bestHeroDlStatus" role="status"></div></div>'
-        +'<div class="besthero-photo"><img src="'+DSR_PHOTOS[rows[0].dsr]+'" alt="'+esc(rows[0].name)+' — Current Best Achiever"></div></div>'
+        +'<div class="besthero-photo"><img src="'+DSR_PHOTOS[rows[0].dsr]+'" alt="'+esc(rows[0].name)+' — Current Best Achiever"></div></div></div>'
       :"")
     +(rows.length?'<div class="loclist">'+rows.map(r=>{
       const open=bestDsrExpanded.has(r.dsr);
@@ -2082,23 +2086,25 @@ async function bestHeroCanvas(row,beltLabel,day){
   const img=await new Promise((res,rej)=>{ const im=new Image();
     im.onload=()=>res(im); im.onerror=rej; im.src=DSR_PHOTOS[row.dsr]; });
   /* Photo panel right (square suit crop, no extreme upscale) */
-  const px=560,py=56,pw=464,ph=620,scale=Math.max(pw/img.width,ph/img.height);
+  const px=560,py=196,pw=464,ph=494,scale=Math.max(pw/img.width,ph/img.height);
   const dw=img.width*scale,dh=img.height*scale;
   x.save(); heroRoundRect(x,px,py,pw,ph,24); x.clip();
   x.drawImage(img,px+(pw-dw)/2,py+Math.min(0,(ph-dh)*0.25),dw,dh); x.restore();
   x.strokeStyle="#d4af37"; x.lineWidth=6; heroRoundRect(x,px,py,pw,ph,24); x.stroke();
-  x.textBaseline="middle";
-  x.fillStyle="#d4af37"; heroRoundRect(x,56,64,210,58,29); x.fill();
-  x.fillStyle="#5c0000"; x.font="900 30px Arial,sans-serif"; x.fillText("RANK #1",92,94);
+  x.textBaseline="middle"; x.textAlign="center";
+  x.fillStyle="#ffffff"; x.font="900 48px Arial,sans-serif"; x.fillText("Bisconni",W/2,48);
+  x.fillStyle="#f2c94c"; x.font="900 40px Arial,sans-serif"; x.fillText("Best DSR FMO December-26",W/2,98);
+  x.fillStyle="#f7e8d0"; x.font="700 34px Arial,sans-serif"; x.fillText("Kaynaat Traders-Hafizabad",W/2,144);
+  x.fillStyle="#d4af37"; x.fillRect(56,172,W-112,4); x.textAlign="left";
+  x.fillStyle="#d4af37"; heroRoundRect(x,56,196,210,58,29); x.fill();
+  x.fillStyle="#5c0000"; x.font="900 30px Arial,sans-serif"; x.fillText("RANK #1",92,226);
   x.fillStyle="#f2c94c"; x.font="900 40px Arial,sans-serif";
-  x.fillText("CURRENT BEST",56,176); x.fillText("ACHIEVER",56,226);
+  x.fillText("CURRENT BEST",56,306); x.fillText("ACHIEVER",56,356);
   x.fillStyle="#ffffff"; x.font="900 64px Arial,sans-serif";
-  x.fillText(fitText(x,String(row.name||"").toUpperCase(),460),56,312);
-  x.fillStyle="#f7e8d0"; x.font="32px Arial,sans-serif";
-  x.fillText(fitText(x,beltLabel,460),56,372); x.fillText("December",56,416);
-  x.fillStyle="#ffffff"; heroRoundRect(x,56,470,300,110,18); x.fill();
-  x.fillStyle="#800000"; x.font="800 24px Arial,sans-serif"; x.fillText("SCORE",82,500);
-  x.font="900 52px Arial,sans-serif"; x.fillText(fmt(row.score,1),82,545);
+  x.fillText(fitText(x,String(row.name||"").toUpperCase(),460),56,438);
+  x.fillStyle="#ffffff"; heroRoundRect(x,56,500,300,110,18); x.fill();
+  x.fillStyle="#800000"; x.font="800 24px Arial,sans-serif"; x.fillText("SCORE",82,530);
+  x.font="900 52px Arial,sans-serif"; x.fillText(fmt(row.score,1),82,575);
   const kpis=[["Ach",fmt(row.kpi.ach,1)+"%"],["CP",fmt(row.kpi.cp,1)+"%"],
     ["UP",fmt(row.kpi.up,1)+"%"],["LPPC",fmt(row.kpi.lppc,2)]];
   kpis.forEach((k,i)=>{
