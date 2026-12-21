@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=15').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=16').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -241,6 +241,14 @@
     <p class="small">Use your user name (the @ is optional).</p>
   </section>
 
+  <section id="deviceBlockedView" class="panel hidden" style="max-width:460px;margin-left:auto;margin-right:auto;text-align:center">
+    <h2>Device Locked</h2>
+    <p>Ye login kisi aur phone par register hai.<br>Is phone se login nahi ho sakta.</p>
+    <p class="small" id="deviceBlockedMsg"></p>
+    <button id="askResetBtn" style="width:100%">Ask Admin to Reset Device</button>
+    <button id="deviceBlockedBack" type="button" style="width:100%;margin-top:8px">Back to Login</button>
+  </section>
+
   <div id="fpOffer" class="hidden" role="dialog" aria-modal="true" aria-labelledby="fpOfferTitle">
     <div class="fp-card">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a3 3 0 0 1 3 3c0 2.5-.5 4.5-1 6"/><path d="M9.5 12.6c.1.5.1 1 .1 1.4 0 3-.4 5-1 7"/><path d="M6.5 10.5A6 6 0 0 1 18 12c0 3-.3 5.2-.8 7.2"/><path d="M4.6 8.2A9 9 0 0 1 21 12c0 2.6-.2 4.8-.6 6.8"/><path d="M3 12a9 9 0 0 1 1-3.9"/><path d="M6 15.5c-.1 2-.4 3.8-.9 5.5"/></svg>
@@ -282,6 +290,10 @@
       <div class="uploads" id="uploads"></div>
       <div class="msg" id="uploadMsg"></div>
       <button id="clearBtn">Reload data from server</button>
+      <h3>Device Lock (DSR + Admin)</h3>
+      <p class="small">One DSR, one device. Reset karne se DSR agle phone se login kar sakega (wo phone register ho jayega).</p>
+      <div id="deviceLockBox"><p class="small">Loading…</p></div>
+      <button id="deviceLockRefresh" type="button">Refresh device list</button>
     </details>
 
     <div class="row" id="selectors">
@@ -2880,6 +2892,80 @@ function stopLocationSharing(){
   geoWatchId=null; geoLastSent=0; geoLastPos=null;
   stopLiveLocation();
 }
+
+/* ---- One DSR, one device lock ----
+   DSR + Admin locked; TSM exempt. Owner recovery: SQL delete admin row (see device_lock.sql).
+   APK: Android ID via bridge. Web/PWA: persistent browser device id.
+   Only SHA-256 hash is sent/stored. If registry SQL not run yet,
+   fail OPEN (no lockout) and admin panel shows setup pending. */
+let deviceLockProfile=null;
+async function sha256Hex(text){
+  try{
+    const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  }catch(e){ let h=0; for(const c of text) h=(h*31+c.charCodeAt(0))>>>0;
+    return "fallback"+h.toString(16).padStart(8,"0").repeat(4); }
+}
+function rawDeviceId(){
+  try{ const b=window.AndroidBridge;
+    if(b&&typeof b.getDeviceId==="function"){ const v=b.getDeviceId(); if(v) return {id:String(v),platform:"apk"}; }
+  }catch(e){}
+  let id=""; try{ id=localStorage.getItem("bisconni_device_id")||"";
+    if(!id){ id=(crypto.randomUUID?crypto.randomUUID():"web-"+Date.now()+"-"+Math.random().toString(16).slice(2));
+      localStorage.setItem("bisconni_device_id",id); } }catch(e){ id="web-session"; }
+  return {id,platform:"web"};
+}
+async function deviceHash(){ const d=rawDeviceId(); return {hash:await sha256Hex("bisconni:"+d.id),platform:d.platform}; }
+async function enforceDeviceLock(profile){
+  if(!profile||profile.role==="tsm") return true; // TSM exempt; DSR+Admin locked
+  const {hash,platform}=await deviceHash();
+  const {data,error}=await sb.rpc("claim_dsr_device",
+    {p_device_hash:hash,p_platform:platform,p_label:navigator.userAgent.slice(0,120)});
+  if(error){ console.warn("Device lock registry not ready:",error.message); return true; }
+  if(data&&data.status==="blocked"){
+    deviceLockProfile=profile;
+    $("deviceBlockedMsg").textContent="";
+    $("askResetBtn").disabled=false;
+    document.body.classList.add("login-mode");
+    $("loginView").classList.add("hidden");
+    $("dashView").classList.add("hidden");
+    $("deviceBlockedView").classList.remove("hidden");
+    hideSplash();
+    return false;
+  }
+  return true;
+}
+async function loadDeviceLockAdmin(){
+  const box=$("deviceLockBox"); if(!box||!user||!user.admin) return;
+  const [dev,req]=await Promise.all([
+    sb.from("dsr_devices").select("*").order("username"),
+    sb.from("device_reset_requests").select("*").order("requested_at")]);
+  if(dev.error){ box.innerHTML='<p class="small">Setup pending: run supabase/device_lock.sql in Supabase SQL Editor. ('+esc(dev.error.message)+')</p>'; return; }
+  let h="";
+  const reqs=req.data||[];
+  if(reqs.length){ h+='<p><b>Reset requests ('+reqs.length+')</b></p>';
+    for(const r of reqs) h+='<div class="row" style="align-items:center"><span style="flex:1">@'+esc(r.username)+' ('+esc(r.dsr_code||"")+') — '+esc(String(r.requested_at).slice(0,16).replace("T"," "))+'</span>'
+      +'<button type="button" data-approve-reset="'+esc(r.user_id)+'">Approve / Reset</button>'
+      +'<button type="button" data-reject-reset="'+esc(r.user_id)+'">Reject</button></div>'; }
+  h+='<p><b>Registered devices ('+(dev.data||[]).length+')</b></p>';
+  if(!(dev.data||[]).length) h+='<p class="small">Abhi koi DSR device register nahi hua. Pehli login par register hoga.</p>';
+  for(const d of dev.data||[]) h+='<div class="row" style="align-items:center"><span style="flex:1">@'+esc(d.username)+' ('+esc(d.dsr_code||"")+') · '+esc(d.platform||"")+' · last '+esc(String(d.last_seen).slice(0,16).replace("T"," "))+'</span>'
+    +'<button type="button" data-reset-device="'+esc(d.user_id)+'">Reset</button></div>';
+  box.innerHTML=h;
+  box.querySelectorAll("[data-reset-device]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("Is DSR ka device reset kar dein?")) return;
+    const {error}=await sb.from("dsr_devices").delete().eq("user_id",b.dataset.resetDevice);
+    if(error) alert(error.message); loadDeviceLockAdmin(); });
+  box.querySelectorAll("[data-approve-reset]").forEach(b=>b.onclick=async()=>{
+    const uid=b.dataset.approveReset;
+    const e1=(await sb.from("dsr_devices").delete().eq("user_id",uid)).error;
+    const e2=(await sb.from("device_reset_requests").delete().eq("user_id",uid)).error;
+    if(e1||e2) alert((e1||e2).message); loadDeviceLockAdmin(); });
+  box.querySelectorAll("[data-reject-reset]").forEach(b=>b.onclick=async()=>{
+    const {error}=await sb.from("device_reset_requests").delete().eq("user_id",b.dataset.rejectReset);
+    if(error) alert(error.message); loadDeviceLockAdmin(); });
+}
+
 /* ---- Fingerprint login (Android APK bridge only) ----
    Fingerprint is an unlock gate over the persisted Supabase session:
    enabled + saved session -> app opens on login screen with fingerprint
@@ -2945,6 +3031,7 @@ function maybeOfferFingerprint(username){
 }
 function showLogin(){ document.body.classList.add("login-mode"); $("loginView").classList.remove("hidden"); }
 async function enterDashboard(profile){
+  if(!(await enforceDeviceLock(profile))) return;
   user=profileToUser(profile);
   await fetchMyData();
   $("loginErr").textContent="";
@@ -2957,6 +3044,7 @@ async function enterDashboard(profile){
   $("townBox").classList.toggle("hidden",user.role==="dsr");
   $("dsrBox").classList.toggle("hidden",user.role==="dsr");
   buildUploads(); refreshSelectors(false); render(); updateReportBar();
+  if(user.admin) loadDeviceLockAdmin();
   startLocationSharing();
   hideSplash();
 }
@@ -3005,6 +3093,23 @@ function init(){
     setTimeout(()=>{ if($("splash")&&$("dashView").classList.contains("hidden")){
       showLogin(); hideSplash(); } },20000);
   }
+  $("deviceLockRefresh").addEventListener("click",loadDeviceLockAdmin);
+  $("deviceBlockedBack").addEventListener("click",async()=>{
+    $("deviceBlockedView").classList.add("hidden"); deviceLockProfile=null;
+    if(sb) await sb.auth.signOut(); showLogin(); });
+  $("askResetBtn").addEventListener("click",async()=>{
+    const btn=$("askResetBtn"); btn.disabled=true;
+    try{
+      const p=deviceLockProfile||await currentProfile();
+      const {hash,platform}=await deviceHash();
+      const {error}=await sb.from("device_reset_requests").upsert(
+        {user_id:p.user_id,username:p.username,dsr_code:p.dsr_code,
+         device_hash:hash,platform,requested_at:new Date().toISOString()},
+        {onConflict:"user_id"});
+      if(error) throw error;
+      $("deviceBlockedMsg").textContent="Request Admin ko bhej di gayi hai. Admin approve kare to is phone se login karen.";
+    }catch(e){ $("deviceBlockedMsg").textContent="Request nahi gayi: "+e.message; btn.disabled=false; }
+  });
   $("loginBtn").addEventListener("click",async()=>{
     if(normUsername($("uid").value)==="demo"){
       if(!isDemoLogin($("uid").value,$("pwd").value)){
@@ -3022,6 +3127,7 @@ function init(){
       if(error) throw new Error("Wrong user name or password");
       const profile=await currentProfile();
       hideSplash();
+      if(!(await enforceDeviceLock(profile))){ $("loginBtn").disabled=false; return; }
       await maybeOfferFingerprint(normUsername($("uid").value));
       showSplash();
       await enterDashboard(profile);
