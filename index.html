@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=26').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=27').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -349,15 +349,15 @@
     </nav>
 
     <details id="adminPanel" class="panel hidden">
-      <summary>Admin: upload files</summary>
+      <summary>Admin: App Users, Device Lock & Uploads</summary>
       <p class="small">Upload newer Salesflo files here — they are saved to Supabase (per DSR) and every login then sees the fresh data allowed for his role.</p>
       <div class="uploads" id="uploads"></div>
       <div class="msg" id="uploadMsg"></div>
       <button id="clearBtn">Reload data from server</button>
-      <h3>Device Lock (DSR + Admin)</h3>
+      <h3>App Users — Who Is Using the App</h3>
       <p class="small">One DSR, one device. Reset karne se DSR agle phone se login kar sakega (wo phone register ho jayega).</p>
       <div id="deviceLockBox"><p class="small">Loading…</p></div>
-      <button id="deviceLockRefresh" type="button">Refresh device list</button>
+      <button id="deviceLockRefresh" type="button">Refresh app users</button>
     </details>
 
     <div class="row" id="selectors">
@@ -3237,33 +3237,48 @@ async function enforceDeviceLock(profile){
 }
 async function loadDeviceLockAdmin(){
   const box=$("deviceLockBox"); if(!box||!user||!user.admin) return;
-  const [dev,req]=await Promise.all([
-    sb.from("dsr_devices").select("*").order("username"),
-    sb.from("device_reset_requests").select("*").order("requested_at")]);
-  if(dev.error){ box.innerHTML='<p class="small">Setup pending: run supabase/device_lock.sql in Supabase SQL Editor. ('+esc(dev.error.message)+')</p>'; return; }
-  let h="";
-  const reqs=req.data||[];
-  if(reqs.length){ h+='<p><b>Reset requests ('+reqs.length+')</b></p>';
-    for(const r of reqs) h+='<div class="row" style="align-items:center"><span style="flex:1">@'+esc(r.username)+' ('+esc(r.dsr_code||"")+') — '+esc(String(r.requested_at).slice(0,16).replace("T"," "))+'</span>'
-      +'<button type="button" data-approve-reset="'+esc(r.user_id)+'">Approve / Reset</button>'
-      +'<button type="button" data-reject-reset="'+esc(r.user_id)+'">Reject</button></div>'; }
-  h+='<p><b>Registered devices ('+(dev.data||[]).length+')</b></p>';
-  if(!(dev.data||[]).length) h+='<p class="small">Abhi koi DSR device register nahi hua. Pehli login par register hoga.</p>';
-  for(const d of dev.data||[]) h+='<div class="row" style="align-items:center"><span style="flex:1">@'+esc(d.username)+' ('+esc(d.dsr_code||"")+') · '+esc(d.platform||"")+' · last '+esc(String(d.last_seen).slice(0,16).replace("T"," "))+'</span>'
-    +'<button type="button" data-reset-device="'+esc(d.user_id)+'">Reset</button></div>';
+  box.innerHTML='<p class="small">Loading app users…</p>';
+  const [prof,dev,req,act,loc,mvr]=await Promise.all([
+    sb.from("profiles").select("*").order("role").order("display_name"),
+    sb.from("dsr_devices").select("*"),
+    sb.from("device_reset_requests").select("*").order("requested_at"),
+    sb.from("app_activity").select("*"),
+    sb.from("dsr_locations").select("dsr_code,updated_at"),
+    sb.from("mvr_visits").select("dsr_code,created_at").order("created_at",{ascending:false}).limit(500)]);
+  if(prof.error){box.innerHTML='<p class="small">'+esc(prof.error.message)+'</p>';return;}
+  const byId=a=>Object.fromEntries((a.data||[]).map(x=>[x.user_id,x]));
+  const devices=byId(dev),reqs=byId(req),acts=byId(act);
+  const locBy={},mvrBy={};
+  for(const x of loc.data||[])locBy[x.dsr_code]=x.updated_at;
+  for(const x of mvr.data||[])if(!mvrBy[x.dsr_code])mvrBy[x.dsr_code]=x.created_at;
+  const fmtT=v=>v?new Date(v).toLocaleString("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
+  const users=prof.data||[];
+  const reg=users.filter(p=>devices[p.user_id]).length;
+  let h='<p><b>App Users ('+users.length+') · Registered device '+reg+' · Not registered '+(users.length-reg)+' · Reset requests '+(req.data||[]).length+'</b></p>';
+  h+='<div class="tblwrap"><table><thead><tr><th>User</th><th>Role</th><th>Code / TSM</th><th>Status</th><th>Device / Platform</th><th>First Seen</th><th>Last Login / Activity</th><th>Reset Request</th><th>Action</th></tr></thead><tbody>';
+  for(const p of users){
+    const d=devices[p.user_id],r=reqs[p.user_id],a=acts[p.user_id];
+    const last=[a&&a.last_seen,d&&d.last_seen,p.dsr_code&&locBy[p.dsr_code],p.dsr_code&&mvrBy[p.dsr_code]].filter(Boolean).sort().pop();
+    const first=(a&&a.first_seen)||(d&&d.first_seen);
+    const status=r?'Reset requested':d?'Registered':p.role==='tsm'?'TSM exempt / not registered':'Not registered';
+    const device=d?((d.platform||'')+' · '+(d.device_label||'')):a?((a.platform||'')+' · '+(a.device_label||'')):'—';
+    h+='<tr><td><b>'+esc(p.display_name||p.username)+'</b><br>@'+esc(p.username)+'</td><td>'+esc(p.role)+'</td><td>'+esc(p.dsr_code||'')+(p.tsm?'<br>'+esc(p.tsm):'')+'</td><td>'+esc(status)+(a?'<br>Logins: '+esc(a.login_count):'')+'</td><td style="max-width:220px;overflow-wrap:anywhere">'+esc(device)+'</td><td>'+fmtT(first)+'</td><td>'+fmtT(last)+'</td><td>'+(r?fmtT(r.requested_at)+'<br>'+esc(r.platform||''):'—')+'</td><td>'
+      +(r?'<button type="button" data-approve-reset="'+esc(p.user_id)+'">Approve / Reset</button> <button type="button" data-reject-reset="'+esc(p.user_id)+'">Reject</button>':d?'<button type="button" data-reset-device="'+esc(p.user_id)+'">Reset Device</button>':'—')+'</td></tr>';
+  }
+  h+='</tbody></table></div><p class="small">Last activity = latest app login, device claim, live location, or MVR upload available. Auth last-login is not exposed to the app.</p>';
   box.innerHTML=h;
   box.querySelectorAll("[data-reset-device]").forEach(b=>b.onclick=async()=>{
-    if(!confirm("Is DSR ka device reset kar dein?")) return;
+    if(!confirm("Is user ka device reset kar dein?"))return;
     const {error}=await sb.from("dsr_devices").delete().eq("user_id",b.dataset.resetDevice);
-    if(error) alert(error.message); loadDeviceLockAdmin(); });
+    if(error)alert(error.message);loadDeviceLockAdmin();});
   box.querySelectorAll("[data-approve-reset]").forEach(b=>b.onclick=async()=>{
     const uid=b.dataset.approveReset;
     const e1=(await sb.from("dsr_devices").delete().eq("user_id",uid)).error;
     const e2=(await sb.from("device_reset_requests").delete().eq("user_id",uid)).error;
-    if(e1||e2) alert((e1||e2).message); loadDeviceLockAdmin(); });
+    if(e1||e2)alert((e1||e2).message);loadDeviceLockAdmin();});
   box.querySelectorAll("[data-reject-reset]").forEach(b=>b.onclick=async()=>{
     const {error}=await sb.from("device_reset_requests").delete().eq("user_id",b.dataset.rejectReset);
-    if(error) alert(error.message); loadDeviceLockAdmin(); });
+    if(error)alert(error.message);loadDeviceLockAdmin();});
 }
 
 /* ---- Fingerprint login (Android APK bridge only) ----
@@ -3349,6 +3364,7 @@ async function enterDashboard(profile){
   $("townBox").classList.toggle("hidden",user.role==="dsr");
   $("dsrBox").classList.toggle("hidden",user.role==="dsr");
   buildUploads(); refreshSelectors(false); render(); updateReportBar();
+  try{const d=rawDeviceId(); sb.rpc("record_app_activity",{p_platform:d.platform,p_label:navigator.userAgent.slice(0,160)}).then(()=>{if(user.admin)loadDeviceLockAdmin();});}catch(e){}
   if(user.admin) loadDeviceLockAdmin();
   startLocationSharing();
   hideSplash();
