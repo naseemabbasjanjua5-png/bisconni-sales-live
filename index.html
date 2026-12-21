@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=25').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=26').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -398,6 +398,14 @@
       <h2>More</h2>
       <h2>More Reports</h2>
       <div id="moreCards" class="reportcards"></div>
+      <section id="appUpdateSection" style="margin-top:22px">
+        <h2>App Update</h2>
+        <p class="small" id="appUpdateStatus">Check for a new APK version.</p>
+        <div class="row" style="margin:8px 0">
+          <div style="flex:0 0 auto"><button id="appUpdateCheck" type="button">Check for Update</button></div>
+          <div style="flex:0 0 auto"><a id="appUpdateDownload" class="hidden" href="Bisconni-Sales.apk" download="Bisconni-Sales.apk"><button type="button">Download Update</button></a></div>
+        </div>
+      </section>
     </section>
 
     <div id="detailSection" class="hidden"></div>
@@ -3502,6 +3510,36 @@ if(typeof module!=="undefined" && module.exports)
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
     todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,availableTowns,selectorPool,selectedCodes,refreshSelectors,
     paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary,bestDsrRows,DSR_PHOTOS,stockAlertRows,STOCK_CLOSING,STOCK_OPENING_RECEIVING};
+
+/* App update: More tab only, at the very end. No dashboard banner. */
+let appUpdateInfo=null;
+async function checkAppUpdate(){
+  const st=$("appUpdateStatus"),dl=$("appUpdateDownload");
+  if(st)st.textContent="Checking…";
+  try{
+    const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw new Error("version");
+    appUpdateInfo=await r.json();
+    let cur=0; try{const b=window.AndroidBridge;
+      if(b&&typeof b.getVersionCode==="function")cur=Number(b.getVersionCode())||0;
+      else if(b&&typeof b.getAppVersionCode==="function")cur=Number(b.getAppVersionCode())||0;}catch(e){}
+    const latest=Number(appUpdateInfo.versionCode)||0;
+    if(dl)dl.href=appUpdateInfo.apkUrl||"Bisconni-Sales.apk";
+    if(cur&&latest&&cur>=latest){ if(st)st.textContent="App is up to date (v"+(appUpdateInfo.versionName||latest)+")."; if(dl)dl.classList.add("hidden"); }
+    else { if(st)st.textContent="New APK version is available"+(appUpdateInfo.versionName?" (v"+appUpdateInfo.versionName+")":"")+". Download, then tap the downloaded file to install."; if(dl)dl.classList.remove("hidden"); }
+  }catch(e){ if(st)st.textContent="Update check failed. Internet check karke dobara try karen."; }
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  const c=$("appUpdateCheck"); if(c)c.addEventListener("click",checkAppUpdate);
+  const dl=$("appUpdateDownload");
+  if(dl)dl.addEventListener("click",e=>{
+    try{const b=window.AndroidBridge;
+      if(b&&typeof b.installApk==="function"){e.preventDefault();
+        b.installApk(new URL(dl.getAttribute("href"),location.href).href);
+        const st=$("appUpdateStatus"); if(st)st.textContent="Downloading update… install screen khul jayegi.";}
+    }catch(err){}
+  });
+});
 </script>
 </body>
 </html>
