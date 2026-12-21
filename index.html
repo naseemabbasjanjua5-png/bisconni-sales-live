@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=5').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=6').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -167,6 +167,18 @@
   .mvrbrandrow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f6eaea;font-size:13.5px}
   .mvrbrandrow:last-child{border-bottom:none}
   .mvryes{color:#177245;font-weight:800}.mvrno{color:#b00020;font-weight:800}
+  /* Best DSR December ranking (Hafizabad belt first, % only) */
+  .bestrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;color:#222;
+    border:none;border-bottom:1px solid #f0e2e2;border-radius:0;padding:11px 12px;cursor:pointer}
+  .bestrank{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:#f3e2e2;color:#800000;
+    font-weight:800;display:flex;align-items:center;justify-content:center}
+  .bestrow.first .bestrank{background:#800000;color:#fff}
+  .bestname{flex:1 1 auto;min-width:0}.bestname b{display:block;color:#800000}
+  .bestname span{display:block;font-size:12.5px;color:#555}
+  .bestscore{flex:0 0 auto;font-weight:800;color:#800000;font-size:17px}
+  .bestdetail{background:#fff;color:#222;border-bottom:1px solid #f0e2e2;padding:8px 12px 12px}
+  .bestkpi{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f6eaea;font-size:13.5px}
+  .bestwhy{font-size:13px;color:#444;margin-top:8px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -211,6 +223,7 @@
     <nav id="reportBar" aria-label="Reports">
       <button type="button" class="chip active" data-report="dashboard" aria-current="true">Dashboard</button>
       <button type="button" class="chip" data-report="mvr">MVR</button>
+      <button type="button" class="chip" data-report="bestDsr">Best DSR</button>
       <button type="button" class="chip" data-report="tsm" data-detail-chip>TSM-wise</button>
       <button type="button" class="chip" data-report="distributor" data-detail-chip>Town-wise</button>
       <button type="button" class="chip" data-report="dsr" data-detail-chip>DSR-wise</button>
@@ -285,6 +298,7 @@
     <section id="visitTimeSection" class="hidden"></section>
     <section id="stockAlertSection" class="hidden"></section>
     <section id="mvrSection" class="hidden"></section>
+    <section id="bestDsrSection" class="hidden"></section>
 
     <section id="liveLocationSection" class="hidden">
       <h2>DSR Live Location (Admin Only)</h2>
@@ -1794,19 +1808,34 @@ function showSplash(){
 }
 
 /* ================= NEW REPORTS (English only, owner 18 Dec) =================
-   End Stock / Stock Alert base: Stock Audit closing 17 Dec 2026
-   (STOCK_CLOSING below; daily update: replace date+rows when a fresh
-   Stock Audit with values is available, sales after that date are
-   subtracted automatically from the dump). Route History and
-   First/Last Visit read dsr_location_history (supabase/
-   location_history.sql); sharing inserts one history point per update. */
-const STOCK_CLOSING={"date":"2026-12-17","rows":{"Ahmad Traders":{"Butter":6.28,"CW Plain Cake":5.94,"Cake Rusk":15.78,"Chip Hop":0.11,"Chocolate Chip":41.05,"Chocolate Chip Cake":0.28,"Chocolate Coated Cake":3.41,"Chocolatto":24.19,"Cocomo":84.03,"Coffee Cake":3.61,"Day Dream":6.33,"Digestive":6.61,"Divine":3.03,"Eclipse":0.17,"FLO":45.0,"Fudge Brownie":2.78,"Mi Amor":6.69,"Novita":28.98,"Rite":34.85,"Zeera Cookies":5.78},"Al-Madni":{"Butter":0.33,"CW Plain Cake":6.11,"Cake Rusk":4.56,"Chocolate Chip":11.06,"Chocolate Coated Cake":1.0,"Cocomo":41.08,"Day Dream":4.89,"Digestive":6.5,"FLO":1.24,"Mi Amor":1.44,"Novita":6.56,"Rite":14.05},"Al-Wahab":{"Butter":0.72,"CW Plain Cake":0.5,"Cake Rusk":1.34,"Chip Hop":0.72,"Chocolate Chip":2.71,"Chocolate Chip Cake":0.04,"Chocolate Coated Cake":1.62,"Chocolatto":4.89,"Cocomo":24.24,"Coffee Cake":0.28,"Day Dream":0.33,"Digestive":0.67,"Divine":0.78,"FLO":5.57,"Novita":1.67,"Rite":0.27},"Ali Traders":{"Cake Rusk":10.22,"Chocolate Chip Cake":0.03,"Chocolatto":4.11,"Cocomo":5.65,"FLO":3.12,"Novita":4.13,"Rite":1.57},"Essa Traders":{"Butter":1.39,"CW Plain Cake":7.56,"Cake Rusk":9.0,"Chip Hop":0.61,"Chocolate Chip":6.88,"Chocolate Coated Cake":3.98,"Chocolatto":10.72,"Cocomo":117.95,"Coffee Cake":3.06,"Day Dream":0.06,"Delice":0.28,"Digestive":8.95,"Divine":10.28,"Eclipse":0.56,"FLO":48.16,"Fudge Brownie":1.61,"Mi Amor":3.0,"Novita":12.19,"Perfetto":0.56,"Rite":21.23,"Rollies":0.78,"Very Strawberry":0.44,"Zeera Cookies":1.0},"Faiz-e-Alam":{"Butter":0.73,"CW Plain Cake":8.23,"Cake Rusk":5.94,"Chip Hop":1.83,"Chocolate Chip":13.67,"Chocolate Coated Cake":3.16,"Chocolatto":0.11,"Cocomo":45.25,"Coffee Cake":0.56,"Day Dream":4.72,"Digestive":9.54,"Eclipse":1.61,"FLO":43.55,"Fudge Brownie":0.06,"Mi Amor":1.16,"Novita":17.73,"Rite":3.51,"Rollies":1.78,"Very Strawberry":2.28},"Fatima Enterprises":{"Butter":1.06,"CW Plain Cake":5.17,"Cake Rusk":3.56,"Chip Hop":0.61,"Chocolate Chip":9.03,"Chocolate Chip Cake":0.01,"Chocolate Coated Cake":2.95,"Chocolatto":21.33,"Cocomo":63.91,"Coffee Cake":1.28,"Day Dream":0.5,"Digestive":6.31,"Divine":1.84,"Eclipse":0.61,"FLO":21.82,"Fudge Brownie":1.72,"Mi Amor":0.89,"Novita":5.24,"Perfetto":0.22,"Rite":12.0,"Zeera Cookies":0.06},"Haris Traders":{"Butter":0.78,"CW Plain Cake":5.0,"Cake Rusk":1.06,"Chip Hop":0.44,"Chocolate Chip":5.67,"Chocolate Chip Cake":0.06,"Chocolate Coated Cake":2.88,"Chocolatto":9.66,"Cocomo":27.61,"Coffee Cake":1.11,"Day Dream":5.0,"Digestive":2.0,"Divine":0.06,"FLO":16.08,"Novita":5.91,"Rite":7.45},"Haroon Traders":{"CW Plain Cake":4.0,"Chocolate Chip":1.0,"Chocolate Coated Cake":2.5,"Chocolatto":16.5,"Cocomo":38.44,"Digestive":0.98,"Divine":0.06,"FLO":33.0,"Novita":3.19,"Rite":12.61,"Very Strawberry":0.83},"Kaynaat Traders":{"Butter":3.78,"CW Plain Cake":9.44,"Cake Rusk":14.83,"Chocolate Chip":53.61,"Chocolate Coated Cake":0.33,"Chocolatto":147.5,"Cocomo":146.74,"Coffee Cake":2.56,"Day Dream":29.93,"Digestive":11.04,"FLO":77.21,"Fudge Brownie":6.06,"Mi Amor":2.22,"Novita":63.25,"Rite":75.08,"Rollies":9.45,"Very Strawberry":1.61},"M.A Traders GT":{"Butter":3.6,"CW Plain Cake":5.28,"Cake Rusk":16.89,"Chip Hop":11.46,"Chocolate Chip":42.58,"Chocolate Chip Cake":1.0,"Chocolate Coated Cake":10.88,"Chocolatto":103.83,"Cocomo":94.27,"Coffee Cake":1.89,"Day Dream":18.95,"Delice":0.04,"Digestive":8.23,"Divine":2.0,"Eclipse":2.78,"FLO":43.23,"Fudge Brownie":3.39,"Mi Amor":5.08,"Novita":27.88,"Perfetto":0.28,"Rite":43.55,"Rollies":2.66,"Very Strawberry":2.83},"Qazi Traders":{"Butter":0.11,"CW Plain Cake":2.0,"Chip Hop":0.56,"Chocolate Chip":4.17,"Chocolate Coated Cake":1.0,"Chocolatto":0.5,"Cocomo":37.12,"Coffee Cake":0.06,"Digestive":0.13,"FLO":0.16,"Novita":0.28,"Perfetto":1.0,"Rite":0.66,"Very Strawberry":0.06,"Zeera Cookies":1.0},"Rajoka Brothers":{"Butter":1.5,"CW Plain Cake":3.44,"Cake Rusk":10.23,"Chip Hop":0.39,"Chocolate Chip":8.95,"Chocolate Coated Cake":1.39,"Chocolatto":25.56,"Cocomo":54.06,"Day Dream":1.97,"Digestive":4.77,"Divine":2.98,"FLO":27.72,"Fudge Brownie":1.61,"Lotus":0.33,"Mi Amor":1.06,"Novita":7.13,"Perfetto":0.17,"Rite":11.37,"Zeera Cookies":0.28},"Shahid Traders":{"Butter":2.58,"CW Plain Cake":3.78,"Cake Rusk":7.5,"Chip Hop":5.7,"Chocolate Chip":16.58,"Chocolate Chip Cake":0.22,"Chocolate Coated Cake":6.78,"Chocolatto":25.17,"Cocomo":85.98,"Coffee Cake":2.89,"Day Dream":9.55,"Digestive":10.23,"Divine":3.06,"Eclipse":1.67,"FLO":31.7,"Fudge Brownie":0.77,"Lotus":0.03,"Mi Amor":2.2,"Novita":26.01,"Perfetto":0.06,"Rite":10.27,"Rollies":2.56,"Very Strawberry":0.23},"Subhan Traders":{},"Taj Traders":{"Butter":1.56,"CW Plain Cake":12.11,"Cake Rusk":1.17,"Chip Hop":2.06,"Chocolate Chip":35.22,"Chocolate Chip Cake":0.44,"Chocolate Coated Cake":1.6,"Chocolatto":44.61,"Cocomo":83.21,"Coffee Cake":1.79,"Day Dream":0.44,"Digestive":3.45,"Divine":3.22,"Eclipse":0.83,"FLO":56.61,"Fudge Brownie":1.89,"Mi Amor":6.39,"Novita":29.21,"Perfetto":1.39,"Rite":21.16,"Rollies":2.11,"Very Strawberry":1.0,"Zeera Cookies":1.34}}};
+   End Stock (separate, owner 21 Dec): Salesflo Stock Audit end stock
+   ONLY, brand first (frozen), town filter is the upper Town selector.
+   Updated daily with the new current Stock Audit — replace
+   STOCK_CLOSING / STOCK_OPENING_RECEIVING via
+   supabase/parse_stock_audit.py (see supabase/STOCK_DAILY_UPDATE.md).
+   Stock Alert (separate): 1 Dec till date, Opening + Receiving =
+   Total Stock, minus Secondary Sale = Closing Stock, brand first
+   (frozen), same upper Town filter. Receiving = Primary
+   Receiving (DA) SKU/invoice-wise, converted to brand-wise per
+   distributor (1-21 Dec 2026: 178 DAs, 9,249 CTN; Kaynaat
+   2,174 CTN). Opening 1 Dec derived from 18 Dec Stock Audit closing + secondary 1-18 Dec - receiving 1-18 Dec (audit Opening column is 17/18 Dec snapshot, not 1 Dec). */
+const STOCK_CLOSING={"date":"2026-12-18","rows":{"Ahmad Traders":{"Butter":6.17,"CW Plain Cake":5.89,"Cake Rusk":15.39,"Chip Hop":0.11,"Chocolate Chip":39.12,"Chocolate Chip Cake":0.28,"Chocolate Coated Cake":3.41,"Chocolatto":21.47,"Cocomo":76.98,"Coffee Cake":3.61,"Day Dream":4.94,"Digestive":6.61,"Divine":2.86,"Eclipse":0.17,"FLO":42.55,"Fudge Brownie":2.62,"Mi Amor":6.69,"Novita":28.11,"Rite":33.74,"Zeera Cookies":5.78},"Al-Madni":{"Butter":0.33,"CW Plain Cake":6.11,"Cake Rusk":4.56,"Chocolate Chip":11.06,"Chocolate Coated Cake":1.0,"Cocomo":41.08,"Day Dream":4.89,"Digestive":6.5,"FLO":1.24,"Mi Amor":1.44,"Novita":6.56,"Rite":14.05},"Al-Wahab":{"Butter":0.72,"CW Plain Cake":0.5,"Cake Rusk":1.34,"Chip Hop":0.72,"Chocolate Chip":2.71,"Chocolate Chip Cake":0.04,"Chocolate Coated Cake":1.62,"Chocolatto":4.89,"Cocomo":24.24,"Coffee Cake":0.28,"Day Dream":0.33,"Digestive":0.67,"Divine":0.78,"FLO":5.57,"Novita":1.67,"Rite":0.27},"Ali Traders":{"Cake Rusk":10.22,"Chocolate Chip Cake":0.03,"Chocolatto":4.11,"Cocomo":5.65,"FLO":3.12,"Novita":4.13,"Rite":1.57},"Essa Traders":{"Butter":1.39,"CW Plain Cake":7.11,"Cake Rusk":8.72,"Chip Hop":0.61,"Chocolate Chip":5.78,"Chocolate Coated Cake":3.81,"Chocolatto":4.39,"Cocomo":97.21,"Coffee Cake":2.72,"Delice":0.22,"Digestive":8.78,"Divine":10.28,"Eclipse":0.56,"FLO":37.67,"Fudge Brownie":1.39,"Mi Amor":3.0,"Novita":11.82,"Perfetto":0.56,"Rite":18.12,"Rollies":0.5,"Very Strawberry":0.17,"Zeera Cookies":0.78},"Faiz-e-Alam":{"Butter":0.73,"CW Plain Cake":8.23,"Cake Rusk":5.94,"Chip Hop":1.83,"Chocolate Chip":13.67,"Chocolate Coated Cake":3.16,"Chocolatto":0.11,"Cocomo":45.25,"Coffee Cake":0.56,"Day Dream":4.72,"Digestive":9.54,"Eclipse":1.61,"FLO":43.55,"Fudge Brownie":0.06,"Mi Amor":1.16,"Novita":17.73,"Rite":3.51,"Rollies":1.78,"Very Strawberry":2.28},"Fatima Enterprises":{"Butter":1.06,"CW Plain Cake":5.17,"Cake Rusk":3.56,"Chip Hop":0.61,"Chocolate Chip":9.03,"Chocolate Chip Cake":0.01,"Chocolate Coated Cake":2.95,"Chocolatto":21.33,"Cocomo":63.91,"Coffee Cake":1.28,"Day Dream":0.5,"Digestive":6.31,"Divine":1.84,"Eclipse":0.61,"FLO":21.82,"Fudge Brownie":1.72,"Mi Amor":0.89,"Novita":5.24,"Perfetto":0.22,"Rite":12.0,"Zeera Cookies":0.06},"Haris Traders":{"Butter":0.78,"CW Plain Cake":5.0,"Cake Rusk":1.06,"Chip Hop":0.44,"Chocolate Chip":5.67,"Chocolate Chip Cake":0.06,"Chocolate Coated Cake":2.88,"Chocolatto":9.66,"Cocomo":27.61,"Coffee Cake":1.11,"Day Dream":5.0,"Digestive":2.0,"Divine":0.06,"FLO":16.08,"Novita":5.91,"Rite":7.45},"Haroon Traders":{"CW Plain Cake":4.0,"Chocolate Chip":1.0,"Chocolate Coated Cake":2.5,"Chocolatto":16.5,"Cocomo":38.44,"Digestive":0.98,"Divine":0.06,"FLO":33.0,"Novita":3.19,"Rite":12.61,"Very Strawberry":0.83},"Kaynaat Traders":{"Butter":3.78,"CW Plain Cake":9.44,"Cake Rusk":13.83,"Chocolate Chip":53.61,"Chocolate Coated Cake":0.33,"Chocolatto":140.84,"Cocomo":143.81,"Coffee Cake":2.56,"Day Dream":29.93,"Digestive":11.04,"FLO":75.21,"Fudge Brownie":6.06,"Mi Amor":2.22,"Novita":62.13,"Rite":72.08,"Rollies":9.45,"Very Strawberry":1.61},"M.A Traders GT":{"Butter":3.6,"CW Plain Cake":5.28,"Cake Rusk":16.89,"Chip Hop":11.46,"Chocolate Chip":42.58,"Chocolate Chip Cake":1.0,"Chocolate Coated Cake":10.88,"Chocolatto":103.83,"Cocomo":94.27,"Coffee Cake":1.89,"Day Dream":18.95,"Delice":0.04,"Digestive":8.23,"Divine":2.0,"Eclipse":2.78,"FLO":43.23,"Fudge Brownie":3.39,"Mi Amor":5.08,"Novita":27.88,"Perfetto":0.28,"Rite":43.55,"Rollies":2.66,"Very Strawberry":2.83},"Qazi Traders":{"Butter":0.11,"CW Plain Cake":2.0,"Chip Hop":0.56,"Chocolate Chip":4.17,"Chocolate Coated Cake":1.0,"Chocolatto":0.5,"Cocomo":37.12,"Coffee Cake":0.06,"Digestive":0.13,"FLO":0.16,"Novita":0.28,"Perfetto":1.0,"Rite":0.66,"Very Strawberry":0.06,"Zeera Cookies":1.0},"Rajoka Brothers":{"Butter":1.5,"CW Plain Cake":3.44,"Cake Rusk":10.23,"Chip Hop":0.39,"Chocolate Chip":8.95,"Chocolate Coated Cake":1.39,"Chocolatto":22.11,"Cocomo":45.93,"Day Dream":1.97,"Digestive":4.77,"Divine":2.98,"FLO":21.72,"Fudge Brownie":1.61,"Lotus":0.33,"Mi Amor":0.72,"Novita":7.13,"Perfetto":0.17,"Rite":10.25,"Zeera Cookies":0.28},"Shahid Traders":{"Butter":2.58,"CW Plain Cake":3.78,"Cake Rusk":7.5,"Chip Hop":5.7,"Chocolate Chip":16.58,"Chocolate Chip Cake":0.22,"Chocolate Coated Cake":6.78,"Chocolatto":25.17,"Cocomo":85.98,"Coffee Cake":2.89,"Day Dream":9.55,"Digestive":10.23,"Divine":3.06,"Eclipse":1.67,"FLO":31.7,"Fudge Brownie":0.77,"Lotus":0.03,"Mi Amor":2.2,"Novita":26.01,"Perfetto":0.06,"Rite":10.27,"Rollies":2.56,"Very Strawberry":0.23},"Subhan Traders":{},"Taj Traders":{"Butter":1.56,"CW Plain Cake":12.11,"Cake Rusk":1.17,"Chip Hop":2.06,"Chocolate Chip":35.22,"Chocolate Chip Cake":0.44,"Chocolate Coated Cake":1.6,"Chocolatto":44.61,"Cocomo":83.21,"Coffee Cake":1.79,"Day Dream":0.44,"Digestive":3.45,"Divine":3.22,"Eclipse":0.83,"FLO":56.61,"Fudge Brownie":1.89,"Mi Amor":6.39,"Novita":29.21,"Perfetto":1.39,"Rite":21.16,"Rollies":2.11,"Very Strawberry":1.0,"Zeera Cookies":1.34}}};
+const STOCK_OPENING_RECEIVING={"auditDate":"2026-12-18","date":"2026-12-01","note":"Derived Dec1 opening o = Stock Audit closing 2026-12-18 + Secondary Dec1-18 - DA Receiving Dec1-18 (griddate); r = DA Receiving Dec1-21. Closing Dec21 = o + r - Secondary Dec1-21.","receivingDate":"2026-12-21","rows":{"Ahmad Traders":{"Butter":{"o":2.34,"r":7.0},"CW Plain Cake":{"o":5.06,"r":4.0},"Cake Rusk":{"o":19.0,"r":10.0},"Chip Hop":{"o":0.44,"r":0.0},"Chocolate Chip":{"o":-1.43,"r":75.0},"Chocolate Chip Cake":{"o":0.5,"r":0.0},"Chocolate Coated Cake":{"o":4.41,"r":5.0},"Chocolatto":{"o":10.03,"r":157.0},"Cocomo":{"o":191.35,"r":196.0},"Coffee Cake":{"o":2.83,"r":2.0},"Day Dream":{"o":3.27,"r":10.0},"Digestive":{"o":10.55,"r":0.0},"Divine":{"o":4.36,"r":0.0},"Eclipse":{"o":0.17,"r":0.0},"FLO":{"o":86.45,"r":86.0},"Fudge Brownie":{"o":2.84,"r":4.0},"Mi Amor":{"o":3.45,"r":8.0},"Novita":{"o":14.04,"r":35.0},"Rite":{"o":30.36,"r":72.0},"Very Strawberry":{"o":0.0,"r":1.0},"Zeera Cookies":{"o":5.78,"r":0.0}},"Al-Madni":{"Butter":{"o":-0.0,"r":5.0},"CW Plain Cake":{"o":13.4,"r":5.0},"Cake Rusk":{"o":5.01,"r":5.0},"Chip Hop":{"o":1.95,"r":0.0},"Chocolate Chip":{"o":15.29,"r":1.0},"Chocolate Coated Cake":{"o":0.0,"r":2.0},"Chocolatto":{"o":43.35,"r":105.0},"Cocomo":{"o":94.31,"r":111.0},"Coffee Cake":{"o":0.0,"r":4.0},"Day Dream":{"o":17.34,"r":10.0},"Digestive":{"o":10.34,"r":0.0},"Divine":{"o":0.67,"r":2.0},"Eclipse":{"o":0.95,"r":0.0},"FLO":{"o":27.92,"r":82.0},"Fudge Brownie":{"o":0.06,"r":2.0},"Mi Amor":{"o":6.67,"r":0.0},"Novita":{"o":11.88,"r":12.0},"Rite":{"o":4.84,"r":33.0},"Rollies":{"o":0.0,"r":1.0},"Very Strawberry":{"o":0.0,"r":1.0},"Zeera Cookies":{"o":0.33,"r":0.0}},"Al-Wahab":{"Butter":{"o":-0.0,"r":1.0},"CW Plain Cake":{"o":0.0,"r":2.0},"Cake Rusk":{"o":2.51,"r":10.0},"Chip Hop":{"o":-0.0,"r":1.0},"Chocolate Chip":{"o":0.1,"r":5.0},"Chocolate Chip Cake":{"o":0.04,"r":0.0},"Chocolate Coated Cake":{"o":0.06,"r":2.0},"Chocolatto":{"o":27.62,"r":98.0},"Cocomo":{"o":26.24,"r":98.0},"Coffee Cake":{"o":1.0,"r":0.0},"Day Dream":{"o":1.05,"r":3.0},"Digestive":{"o":1.73,"r":3.0},"Divine":{"o":1.0,"r":0.0},"FLO":{"o":12.19,"r":80.0},"Novita":{"o":5.07,"r":8.0},"Rite":{"o":10.11,"r":29.0}},"Ali Traders":{"CW Plain Cake":{"o":1.89,"r":0.0},"Cake Rusk":{"o":19.01,"r":31.0},"Chip Hop":{"o":0.06,"r":0.0},"Chocolate Chip":{"o":4.0,"r":0.0},"Chocolate Chip Cake":{"o":0.03,"r":0.0},"Chocolate Coated Cake":{"o":4.0,"r":0.0},"Chocolatto":{"o":19.5,"r":97.0},"Cocomo":{"o":11.09,"r":83.0},"Coffee Cake":{"o":2.0,"r":0.0},"Day Dream":{"o":0.0,"r":4.0},"Digestive":{"o":0.95,"r":0.0},"FLO":{"o":14.53,"r":36.0},"Fudge Brownie":{"o":2.0,"r":0.0},"Novita":{"o":-1.0,"r":10.0},"Rite":{"o":6.64,"r":39.0}},"Essa Traders":{"Butter":{"o":1.95,"r":0.0},"CW Plain Cake":{"o":9.78,"r":3.0},"Cake Rusk":{"o":12.45,"r":4.0},"Chip Hop":{"o":1.33,"r":0.0},"Chocolate Chip":{"o":19.57,"r":17.0},"Chocolate Coated Cake":{"o":3.48,"r":2.0},"Chocolatto":{"o":65.35,"r":106.0},"Cocomo":{"o":170.01,"r":125.0},"Coffee Cake":{"o":1.61,"r":2.0},"Day Dream":{"o":2.0,"r":8.0},"Delice":{"o":0.5,"r":0.0},"Digestive":{"o":7.56,"r":2.0},"Divine":{"o":10.56,"r":0.0},"Eclipse":{"o":1.39,"r":0.0},"FLO":{"o":78.23,"r":69.0},"Fudge Brownie":{"o":0.17,"r":2.0},"Mi Amor":{"o":3.17,"r":0.0},"Novita":{"o":10.36,"r":10.0},"Perfetto":{"o":0.67,"r":0.0},"Rite":{"o":21.3,"r":60.0},"Rollies":{"o":-0.28,"r":1.0},"Very Strawberry":{"o":0.67,"r":0.0},"Zeera Cookies":{"o":1.17,"r":0.0}},"Faiz-e-Alam":{"Butter":{"o":-1.94,"r":7.0},"CW Plain Cake":{"o":5.05,"r":6.0},"Cake Rusk":{"o":6.33,"r":7.0},"Chip Hop":{"o":-1.17,"r":5.0},"Chocolate Chip":{"o":6.18,"r":61.0},"Chocolate Coated Cake":{"o":-1.0,"r":12.0},"Chocolatto":{"o":-0.77,"r":253.0},"Cocomo":{"o":-5.87,"r":373.0},"Coffee Cake":{"o":0.62,"r":1.0},"Day Dream":{"o":2.6,"r":12.0},"Digestive":{"o":5.8,"r":6.0},"Divine":{"o":1.22,"r":0.0},"Eclipse":{"o":2.17,"r":0.0},"FLO":{"o":9.29,"r":183.0},"Fudge Brownie":{"o":0.01,"r":2.0},"Mi Amor":{"o":-0.01,"r":2.0},"Novita":{"o":5.13,"r":50.0},"Rite":{"o":2.9,"r":55.0},"Rollies":{"o":-0.05,"r":2.0},"Very Strawberry":{"o":0.0,"r":3.0}},"Fatima Enterprises":{"Butter":{"o":1.28,"r":0.0},"CW Plain Cake":{"o":4.0,"r":2.0},"Cake Rusk":{"o":2.95,"r":7.0},"Chip Hop":{"o":1.61,"r":0.0},"Chocolate Chip":{"o":2.34,"r":26.0},"Chocolate Chip Cake":{"o":0.01,"r":0.0},"Chocolate Coated Cake":{"o":2.06,"r":2.0},"Chocolatto":{"o":20.85,"r":87.0},"Cocomo":{"o":40.13,"r":117.0},"Coffee Cake":{"o":2.17,"r":0.0},"Day Dream":{"o":3.18,"r":0.0},"Digestive":{"o":6.13,"r":2.0},"Divine":{"o":3.22,"r":0.0},"Eclipse":{"o":1.0,"r":0.0},"FLO":{"o":12.66,"r":42.0},"Fudge Brownie":{"o":2.72,"r":0.0},"Mi Amor":{"o":1.78,"r":0.0},"Novita":{"o":6.6,"r":5.0},"Perfetto":{"o":0.33,"r":0.0},"Rite":{"o":6.06,"r":42.0},"Rollies":{"o":0.17,"r":0.0},"Zeera Cookies":{"o":0.06,"r":0.0}},"Haris Traders":{"Butter":{"o":0.0,"r":1.0},"CW Plain Cake":{"o":5.0,"r":0.0},"Cake Rusk":{"o":4.29,"r":17.0},"Chip Hop":{"o":0.77,"r":0.0},"Chocolate Chip":{"o":10.73,"r":5.0},"Chocolate Chip Cake":{"o":0.06,"r":0.0},"Chocolate Coated Cake":{"o":0.1,"r":3.0},"Chocolatto":{"o":4.55,"r":90.0},"Cocomo":{"o":34.9,"r":80.0},"Coffee Cake":{"o":1.11,"r":0.0},"Day Dream":{"o":1.56,"r":5.0},"Digestive":{"o":2.44,"r":0.0},"Divine":{"o":0.06,"r":0.0},"FLO":{"o":9.53,"r":45.0},"Fudge Brownie":{"o":1.78,"r":0.0},"Novita":{"o":1.86,"r":24.0},"Rite":{"o":1.79,"r":20.0}},"Haroon Traders":{"Butter":{"o":0.33,"r":0.0},"CW Plain Cake":{"o":3.39,"r":2.0},"Cake Rusk":{"o":1.33,"r":0.0},"Chip Hop":{"o":0.56,"r":0.0},"Chocolate Chip":{"o":1.33,"r":3.0},"Chocolate Coated Cake":{"o":0.72,"r":2.0},"Chocolatto":{"o":-4.33,"r":75.0},"Cocomo":{"o":25.73,"r":96.0},"Day Dream":{"o":2.87,"r":1.0},"Digestive":{"o":1.01,"r":4.0},"Divine":{"o":3.0,"r":0.0},"FLO":{"o":24.78,"r":25.0},"Novita":{"o":-0.12,"r":5.0},"Rite":{"o":16.55,"r":20.0},"Very Strawberry":{"o":-0.17,"r":1.0}},"Kaynaat Traders":{"Butter":{"o":-0.16,"r":6.0},"CW Plain Cake":{"o":10.34,"r":14.0},"Cake Rusk":{"o":37.13,"r":95.0},"Chip Hop":{"o":1.73,"r":0.0},"Chocolate Chip":{"o":81.02,"r":65.0},"Chocolate Coated Cake":{"o":3.11,"r":5.0},"Chocolatto":{"o":104.54,"r":765.0},"Cocomo":{"o":232.62,"r":420.0},"Coffee Cake":{"o":-0.11,"r":4.0},"Day Dream":{"o":3.82,"r":50.0},"Digestive":{"o":23.41,"r":0.0},"Eclipse":{"o":0.44,"r":0.0},"FLO":{"o":-19.86,"r":300.0},"Fudge Brownie":{"o":1.9,"r":10.0},"Mi Amor":{"o":0.85,"r":4.0},"Novita":{"o":41.36,"r":112.0},"Rite":{"o":-2.78,"r":310.0},"Rollies":{"o":1.45,"r":12.0},"Very Strawberry":{"o":-0.11,"r":2.0}},"M.A Traders GT":{"Butter":{"o":3.6,"r":0.0},"CW Plain Cake":{"o":5.67,"r":4.0},"Cake Rusk":{"o":12.4,"r":15.0},"Chip Hop":{"o":9.99,"r":3.0},"Chocolate Chip":{"o":13.64,"r":55.0},"Chocolate Chip Cake":{"o":1.22,"r":0.0},"Chocolate Coated Cake":{"o":8.38,"r":7.0},"Chocolatto":{"o":9.13,"r":285.0},"Cocomo":{"o":42.2,"r":336.0},"Coffee Cake":{"o":1.95,"r":0.0},"Day Dream":{"o":12.1,"r":9.0},"Delice":{"o":0.04,"r":0.0},"Digestive":{"o":5.9,"r":8.0},"Divine":{"o":2.0,"r":0.0},"Eclipse":{"o":2.84,"r":0.0},"FLO":{"o":0.4,"r":280.0},"Fudge Brownie":{"o":1.5,"r":2.0},"Mi Amor":{"o":4.39,"r":1.0},"Novita":{"o":13.29,"r":22.0},"Perfetto":{"o":0.28,"r":0.0},"Rite":{"o":12.22,"r":65.0},"Rollies":{"o":1.66,"r":1.0},"Very Strawberry":{"o":2.89,"r":0.0}},"Qazi Traders":{"Butter":{"o":0.11,"r":0.0},"CW Plain Cake":{"o":3.0,"r":0.0},"Cake Rusk":{"o":0.34,"r":3.0},"Chip Hop":{"o":0.56,"r":0.0},"Chocolate Chip":{"o":3.28,"r":2.0},"Chocolate Coated Cake":{"o":0.0,"r":1.0},"Chocolatto":{"o":-3.16,"r":56.0},"Cocomo":{"o":24.61,"r":46.0},"Coffee Cake":{"o":0.06,"r":0.0},"Digestive":{"o":0.13,"r":0.0},"FLO":{"o":2.28,"r":40.0},"Novita":{"o":0.06,"r":12.0},"Perfetto":{"o":1.0,"r":0.0},"Rite":{"o":0.05,"r":7.0},"Very Strawberry":{"o":0.06,"r":0.0},"Zeera Cookies":{"o":1.0,"r":0.0}},"Rajoka Brothers":{"Butter":{"o":1.5,"r":0.0},"CW Plain Cake":{"o":3.44,"r":0.0},"Cake Rusk":{"o":8.56,"r":2.0},"Chip Hop":{"o":0.5,"r":0.0},"Chocolate Chip":{"o":6.62,"r":5.0},"Chocolate Coated Cake":{"o":1.72,"r":0.0},"Chocolatto":{"o":39.17,"r":65.0},"Cocomo":{"o":48.75,"r":68.0},"Day Dream":{"o":1.06,"r":3.0},"Digestive":{"o":5.16,"r":0.0},"Divine":{"o":2.15,"r":1.0},"FLO":{"o":16.55,"r":35.0},"Fudge Brownie":{"o":0.78,"r":1.0},"Lotus":{"o":0.39,"r":0.0},"Mi Amor":{"o":1.28,"r":0.0},"Novita":{"o":5.5,"r":3.0},"Perfetto":{"o":0.17,"r":0.0},"Rite":{"o":14.64,"r":13.0},"Zeera Cookies":{"o":0.28,"r":0.0}},"Shahid Traders":{"Butter":{"o":3.25,"r":1.0},"CW Plain Cake":{"o":4.67,"r":4.0},"Cake Rusk":{"o":7.73,"r":22.0},"Chip Hop":{"o":1.54,"r":6.0},"Chocolate Chip":{"o":28.7,"r":71.0},"Chocolate Chip Cake":{"o":1.22,"r":0.0},"Chocolate Coated Cake":{"o":2.95,"r":8.0},"Chocolatto":{"o":1.73,"r":255.0},"Cocomo":{"o":91.63,"r":343.0},"Coffee Cake":{"o":1.5,"r":3.0},"Day Dream":{"o":2.13,"r":26.0},"Digestive":{"o":12.58,"r":0.0},"Divine":{"o":4.12,"r":0.0},"Eclipse":{"o":2.78,"r":0.0},"FLO":{"o":17.82,"r":156.0},"Fudge Brownie":{"o":3.22,"r":0.0},"Lotus":{"o":0.03,"r":0.0},"Mi Amor":{"o":3.81,"r":2.0},"Novita":{"o":12.39,"r":78.0},"Perfetto":{"o":0.06,"r":0.0},"Rite":{"o":7.39,"r":100.0},"Rollies":{"o":1.89,"r":3.0},"Very Strawberry":{"o":1.12,"r":1.0}},"Subhan Traders":{},"Taj Traders":{"Butter":{"o":1.56,"r":0.0},"CW Plain Cake":{"o":14.17,"r":0.0},"Cake Rusk":{"o":3.34,"r":5.0},"Chip Hop":{"o":1.73,"r":2.0},"Chocolate Chip":{"o":17.55,"r":32.0},"Chocolate Chip Cake":{"o":0.44,"r":0.0},"Chocolate Coated Cake":{"o":2.43,"r":0.0},"Chocolatto":{"o":11.22,"r":134.0},"Cocomo":{"o":85.82,"r":151.0},"Coffee Cake":{"o":0.85,"r":1.0},"Day Dream":{"o":4.61,"r":7.0},"Digestive":{"o":3.62,"r":0.0},"Divine":{"o":3.66,"r":0.0},"Eclipse":{"o":1.0,"r":0.0},"FLO":{"o":22.39,"r":128.0},"Fudge Brownie":{"o":0.06,"r":2.0},"Mi Amor":{"o":6.39,"r":0.0},"Novita":{"o":21.4,"r":20.0},"Perfetto":{"o":1.39,"r":0.0},"Rite":{"o":13.66,"r":57.0},"Rollies":{"o":1.17,"r":1.0},"Very Strawberry":{"o":1.0,"r":0.0},"Zeera Cookies":{"o":1.45,"r":0.0}}}};
 function stockBase(){
   if(!DEMO_MODE) return STOCK_CLOSING;
   const rows={};
   DEMO_DSRS.forEach((d,i)=>{ rows["Demo Distributor "+(i+1)]=
     {Cocomo:120-i*7,Chocolatto:64-i*4,FLO:88-i*5,"Cake Rusk":22-i,"Day Dream":14-i,"CW Plain Cake":18-i,Rite:40-i*2}; });
   return {date:STOCK_CLOSING.date,rows};
+}
+function stockOpeningBase(){
+  if(!DEMO_MODE) return STOCK_OPENING_RECEIVING;
+  const rows={};
+  DEMO_DSRS.forEach((d,i)=>{ rows["Demo Distributor "+(i+1)]=
+    {Cocomo:{o:900-i*40,r:300},Chocolatto:{o:420-i*20,r:140},FLO:{o:640-i*30,r:220},
+     "Cake Rusk":{o:180-i*8,r:60},"Day Dream":{o:120-i*6,r:40},
+     "CW Plain Cake":{o:150-i*7,r:50},Rite:{o:300-i*14,r:100}}; });
+  return {date:STOCK_OPENING_RECEIVING.date,auditDate:STOCK_OPENING_RECEIVING.auditDate,receivingDate:STOCK_OPENING_RECEIVING.receivingDate,rows};
 }
 function scopedDistributors(dir,codes){
   const codeSet=new Set(codes), out=new Map();
@@ -1816,31 +1845,6 @@ function scopedDistributors(dir,codes){
     out.get(dist).codes.push(r.dsr); });
   return [...out.values()];
 }
-function endStockRows(dir,day){
-  const base=stockBase(), dists=scopedDistributors(dir,selectedCodes());
-  const distByCode={}; dists.forEach(d=>d.codes.forEach(c=>distByCode[c]=d.dist));
-  const soldAfter={}, soldMtd={};
-  const ym=day.slice(0,7), [y,mo,dd]=day.split("-").map(Number);
-  const elapsed=Math.max(1,sellingDays(y,mo,dd));
-  DATA.dump.forEach(r=>{
-    const dist=distByCode[r[1]]; if(!dist) return;
-    const k=dist+"|"+canonBrand(r[8]);
-    if(r[0]>base.date&&r[0]<=day) soldAfter[k]=(soldAfter[k]||0)+(r[10]||0);
-    if(r[0].slice(0,7)===ym&&r[0]<=day) soldMtd[k]=(soldMtd[k]||0)+(r[10]||0);
-  });
-  const rows=[];
-  dists.forEach(d=>{
-    const brands=(base.rows||{})[d.dist]||{};
-    Object.entries(brands).forEach(([brand,closing])=>{
-      const k=d.dist+"|"+brand, sold=soldAfter[k]||0;
-      const remaining=closing-sold;
-      const daily=(soldMtd[k]||0)/elapsed;
-      rows.push({town:d.town,dist:d.dist,brand,closing,sold,remaining,
-        cover:daily>0?remaining/daily:null});
-    });
-  });
-  return {base,rows};
-}
 function stockStatus(cover){
   if(cover==null) return {cls:"ok",label:"OK"};
   if(cover<2) return {cls:"crit",label:"CRITICAL"};
@@ -1849,35 +1853,156 @@ function stockStatus(cover){
 }
 function renderEndStock(dir,day){
   const el=$("endStockSection"); if(!el) return;
-  const {base,rows}=endStockRows(dir,day);
-  rows.sort((a,b)=>alphaCmp(a.town,b.town)||alphaCmp(a.brand,b.brand));
-  const tot=rows.reduce((a,r)=>({c:a.c+r.closing,s:a.s+r.sold,r:a.r+r.remaining}),{c:0,s:0,r:0});
-  el.innerHTML="<h2>End Stock (Brand-wise)</h2>"
-    +'<p class="small">Stock as of '+esc(base.date)+" minus sales after that date, up to "+esc(day)+".</p>"
-    +'<div class="tblwrap"><table><tr><th>Town</th><th>Distributor</th><th>Brand</th>'
-    +"<th>Stock CTN</th><th>Sold CTN</th><th>Remaining CTN</th><th>Cover Days</th></tr>"
-    +(rows.length?rows.map(r=>"<tr><td>"+esc(r.town)+"</td><td>"+esc(r.dist)+"</td><td>"+esc(r.brand)
-      +"</td><td>"+fmt(r.closing,1)+"</td><td>"+fmt(r.sold,1)+"</td><td><b>"+fmt(r.remaining,1)
-      +"</b></td><td>"+(r.cover==null?"—":fmt(r.cover,1))+"</td></tr>").join("")
-      +"<tr><th>Total</th><th></th><th></th><th>"+fmt(tot.c,1)+"</th><th>"+fmt(tot.s,1)
-      +"</th><th>"+fmt(tot.r,1)+"</th><th></th></tr>"
-      :'<tr><td colspan="7">No stock data for this selection.</td></tr>')
+  const base=stockBase(), dists=scopedDistributors(dir,selectedCodes());
+  const rows=[];
+  dists.forEach(d=>{
+    Object.entries((base.rows||{})[d.dist]||{}).forEach(([brand,stock])=>{
+      rows.push({brand,town:d.town,dist:d.dist,stock});
+    });
+  });
+  rows.sort((a,b)=>alphaCmp(a.brand,b.brand)||alphaCmp(a.town,b.town));
+  const tot=rows.reduce((a,r)=>a+r.stock,0);
+  el.innerHTML="<h2>End Stock</h2>"
+    +'<p class="small">Salesflo end stock as of '+esc(base.date)
+    +". Use the Town filter above.</p>"
+    +'<div class="tblwrap"><table><tr><th>Brand</th><th>Town</th><th>Distributor</th>'
+    +"<th>End Stock CTN</th></tr>"
+    +(rows.length?rows.map(r=>"<tr><td>"+esc(r.brand)+"</td><td>"+esc(r.town)+"</td><td>"
+      +esc(r.dist)+"</td><td><b>"+fmt(r.stock,1)+"</b></td></tr>").join("")
+      +"<tr><th>Total</th><th></th><th></th><th>"+fmt(tot,1)+"</th></tr>"
+      :'<tr><td colspan="4">No stock data for this selection.</td></tr>')
     +"</table></div>";
+}
+function stockAlertRows(dir,day){
+  const base=stockOpeningBase(), dists=scopedDistributors(dir,selectedCodes());
+  const distByCode={}; dists.forEach(d=>d.codes.forEach(c=>distByCode[c]=d.dist));
+  const from=day.slice(0,8)+"01", ym=day.slice(0,7);
+  const [y,mo,dd]=day.split("-").map(Number);
+  const elapsed=Math.max(1,sellingDays(y,mo,dd));
+  const secondary={};
+  DATA.dump.forEach(r=>{
+    const dist=distByCode[r[1]]; if(!dist) return;
+    if(r[0]>=from&&r[0]<=day){
+      const k=dist+"|"+canonBrand(r[8]);
+      secondary[k]=(secondary[k]||0)+(r[10]||0);
+    }
+  });
+  const rows=[], seen=new Set();
+  dists.forEach(d=>{
+    const brands=(base.rows||{})[d.dist]||{};
+    Object.entries(brands).forEach(([brand,v])=>{
+      const k=d.dist+"|"+brand; seen.add(k);
+      const opening=Math.max(0,v.o||0), total=opening+(v.r||0), sold=secondary[k]||0;
+      const closingRaw=total-sold, closing=Math.max(0,closingRaw), shortage=Math.max(0,-closingRaw), daily=sold/elapsed;
+      rows.push({brand,town:d.town,dist:d.dist,opening,receiving:v.r||0,
+        total,sold,closing,shortage,cover:shortage>0?0:(daily>0?closing/daily:null)});
+    });
+    // Brands sold but with no opening stock row still alert (closing < 0).
+    Object.keys(secondary).forEach(k=>{
+      const [dist,brand]=k.split("|");
+      if(dist!==d.dist||seen.has(k)) return;
+      const sold=secondary[k], daily=sold/elapsed;
+      rows.push({brand,town:d.town,dist:d.dist,opening:0,receiving:0,total:0,
+        sold,closing:0,shortage:sold,cover:0});
+    });
+  });
+  return {base,from,rows};
 }
 function renderStockAlert(dir,day){
   const el=$("stockAlertSection"); if(!el) return;
-  const {base,rows}=endStockRows(dir,day);
-  rows.sort((a,b)=>(a.cover==null?1e9:a.cover)-(b.cover==null?1e9:b.cover));
+  const {base,from,rows}=stockAlertRows(dir,day);
+  const sev=r=>r.cover==null?2:r.cover<2?0:r.cover<7?1:2;
+  rows.sort((a,b)=>sev(a)-sev(b)
+    ||((a.cover==null?1e9:a.cover)-(b.cover==null?1e9:b.cover))
+    ||alphaCmp(a.brand,b.brand)||alphaCmp(a.town,b.town));
+  const tot=rows.reduce((a,r)=>({o:a.o+r.opening,r:a.r+r.receiving,t:a.t+r.total,
+    s:a.s+r.sold,c:a.c+r.closing}),{o:0,r:0,t:0,s:0,c:0});
   el.innerHTML="<h2>Stock Alert</h2>"
-    +'<p class="small">Lowest cover first. Stock as of '+esc(base.date)+" minus sales up to "+esc(day)+".</p>"
-    +'<div class="tblwrap"><table><tr><th>Town</th><th>Distributor</th><th>Brand</th>'
-    +"<th>Remaining CTN</th><th>Cover Days</th><th>Status</th></tr>"
+    +'<p class="small">'+esc(from)+" to "+esc(day)
+    +": Opening + Receiving = Total Stock, minus Secondary Sale = Closing Stock. "
+    +"Receiving: Primary Receiving to "+esc(base.receivingDate||base.auditDate||base.date)
+    +"). Use the Town filter above.</p>"
+    +'<div class="tblwrap"><table><tr><th>Brand</th><th>Town</th><th>Distributor</th>'
+    +"<th>Opening CTN</th><th>Receiving CTN</th><th>Total Stock CTN</th>"
+    +"<th>Secondary Sale CTN</th><th>Closing Stock CTN</th><th>Shortage CTN</th><th>Cover Days</th><th>Status</th></tr>"
     +(rows.length?rows.map(r=>{ const st=stockStatus(r.cover);
-      return "<tr><td>"+esc(r.town)+"</td><td>"+esc(r.dist)+"</td><td>"+esc(r.brand)
-      +"</td><td><b>"+fmt(r.remaining,1)+"</b></td><td>"+(r.cover==null?"—":fmt(r.cover,1))
+      return "<tr><td>"+esc(r.brand)+"</td><td>"+esc(r.town)+"</td><td>"+esc(r.dist)
+      +"</td><td>"+fmt(r.opening,1)+"</td><td>"+fmt(r.receiving,1)+"</td><td>"+fmt(r.total,1)
+      +"</td><td>"+fmt(r.sold,1)+"</td><td><b>"+fmt(r.closing,1)+"</b></td><td>"+fmt(r.shortage||0,1)+"</td><td>"
+      +(r.cover==null?"—":fmt(r.cover,1))
       +'</td><td><span class="badge '+st.cls+'">'+st.label+"</span></td></tr>"; }).join("")
-      :'<tr><td colspan="6">No stock data for this selection.</td></tr>')
+      +"<tr><th>Total</th><th></th><th></th><th>"+fmt(tot.o,1)+"</th><th>"+fmt(tot.r,1)
+      +"</th><th>"+fmt(tot.t,1)+"</th><th>"+fmt(tot.s,1)+"</th><th>"+fmt(tot.c,1)
+      +"</th><th></th><th></th><th></th></tr>"
+      :'<tr><td colspan="11">No stock data for this selection.</td></tr>')
     +"</table></div>";
+}
+/* ================= BEST DSR DECEMBER (Hafizabad belt first) =================
+   Owner 21 Dec: rank each DSR best to down, % only (no number
+   detail), click a name to expand his KPI % detail and why.
+   Score /100 = Ach% 35 + CP% 25 + UP% 20 + LPPC 10 (full at 6.00)
+   + Strike% 10. All roles can open it; figures come from the data
+   this login may see (Admin / Naseem TSM see all 9 Hafizabad DSRs,
+   a DSR login sees his own row). Demo ranks Demo TSM A. */
+let bestDsrExpanded=new Set();
+function bestDsrRows(dir,day){
+  const belt=DEMO_MODE?"Demo TSM A":"Naseem Abbas";
+  const team=dir.filter(r=>r.tsm===belt);
+  const cap=v=>Math.max(0,Math.min(100,v||0));
+  const rows=team.map(r=>{
+    const m=computeMetrics(DATA,dir,[r.dsr],day).m;
+    const kpi={ach:m["Ach %"]||0,cp:m["CP %"]||0,up:m["Penetration %"]||0,
+      lppc:m["LPPC"]||0,strike:m["Strike Rate %"]||0};
+    const score=35*cap(kpi.ach)/100+25*cap(kpi.cp)/100+20*cap(kpi.up)/100
+      +10*Math.min(kpi.lppc,6)/6+10*cap(kpi.strike)/100;
+    return {dsr:r.dsr,name:r.name,tsm:r.tsm,kpi,score};
+  }).sort((a,b)=>b.score-a.score||alphaCmp(a.name,b.name));
+  const best={};
+  ["ach","cp","up","lppc","strike"].forEach(k=>{
+    best[k]=rows.reduce((a,r)=>Math.max(a,r.kpi[k]),0); });
+  rows.forEach((r,i)=>{
+    r.rank=i+1;
+    const labels={ach:"Ach",cp:"CP",up:"UP",lppc:"LPPC",strike:"Strike"};
+    const tops=Object.keys(labels).filter(k=>rows.length>1&&r.kpi[k]>=best[k]-1e-9)
+      .map(k=>labels[k]+" "+(k==="lppc"?fmt(r.kpi[k],2):fmt(r.kpi[k],1)+"%"));
+    r.why=tops.length?"Best in belt: "+tops.join(", ")+"."
+      :"Rank "+r.rank+" of "+rows.length+" in Hafizabad belt.";
+  });
+  return rows;
+}
+function renderBestDsr(dir,day){
+  const el=$("bestDsrSection"); if(!el) return;
+  const rows=bestDsrRows(dir,day);
+  const beltLabel=DEMO_MODE?"Demo Belt":"Hafizabad Belt";
+  el.innerHTML="<h2>Best DSR — December ("+beltLabel+")</h2>"
+    +'<p class="small">Ranking 1 to down, % only. Tap a DSR name for KPI detail. '
+    +"Score: Ach 35 + CP 25 + UP 20 + LPPC 10 + Strike 10.</p>"
+    +(rows.length?'<div class="loclist">'+rows.map(r=>{
+      const open=bestDsrExpanded.has(r.dsr);
+      const kpiRow=(label,val)=>'<div class="bestkpi"><span>'+label+"</span><b>"+val+"</b></div>";
+      return '<button type="button" class="bestrow'+(r.rank===1?" first":"")
+        +'" data-best-expand="'+esc(r.dsr)+'" aria-expanded="'+open+'">'
+        +'<span class="bestrank">'+r.rank+'</span>'
+        +'<span class="bestname"><b>'+esc(r.name)+"</b><span>Ach "
+        +fmt(r.kpi.ach,1)+"%</span></span>"
+        +'<span class="bestscore">'+fmt(r.score,1)+"</span>"
+        +'<span class="mvrexpand">'+(open?"▾":"▸")+"</span></button>"
+        +(open?'<div class="bestdetail">'
+          +kpiRow("Ach %",fmt(r.kpi.ach,1)+"%")
+          +kpiRow("CP %",fmt(r.kpi.cp,1)+"%")
+          +kpiRow("UP %",fmt(r.kpi.up,1)+"%")
+          +kpiRow("LPPC",fmt(r.kpi.lppc,2))
+          +kpiRow("Strike %",fmt(r.kpi.strike,1)+"%")
+          +kpiRow("Score",fmt(r.score,1)+" / 100")
+          +'<div class="bestwhy">'+esc(r.why)+"</div></div>":"");
+    }).join("")+"</div>"
+    :'<p class="small">No Hafizabad belt DSR data for this login.</p>');
+  el.querySelectorAll("[data-best-expand]").forEach(btn=>
+    btn.addEventListener("click",()=>{
+      const k=btn.dataset.bestExpand;
+      if(bestDsrExpanded.has(k)) bestDsrExpanded.delete(k); else bestDsrExpanded.add(k);
+      renderBestDsr(dsrDirectory(DATA),$("daySel").value||toISODate(new Date()));
+    }));
 }
 function renderDailyTarget(dir,day){
   const el=$("dailyTargetSection"); if(!el) return;
@@ -2060,7 +2185,7 @@ async function loadRoute(){
 function renderNewReports(dir,day){
   renderEndStock(dir,day); renderStockAlert(dir,day);
   renderDailyTarget(dir,day); renderTopZero(dir,day);
-  renderVisitTime(dir,day); renderMvr();
+  renderVisitTime(dir,day); renderMvr(); renderBestDsr(dir,day);
 }
 
 /* ================= MARKET VISIT REPORT (MVR) =================
@@ -2345,7 +2470,7 @@ const REPORT_PANES={dashboard:"dashPane",brand:"brandPane",zero:"zeroSection",
   liveLocation:"liveLocationSection",endStock:"endStockSection",
   route:"routeSection",dailyTarget:"dailyTargetSection",
   topZero:"topZeroSection",visitTime:"visitTimeSection",
-  stockAlert:"stockAlertSection",mvr:"mvrSection"};
+  stockAlert:"stockAlertSection",mvr:"mvrSection",bestDsr:"bestDsrSection"};
 const DETAIL_PANES={tsm:"tsmDetail",distributor:"distributorDetail",dsr:"dsrDetail"};
 let currentReport="dashboard";
 function reportAllowed(key){
@@ -2804,7 +2929,7 @@ if(typeof module!=="undefined" && module.exports)
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
     todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,availableTowns,selectorPool,selectedCodes,refreshSelectors,
-    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary};
+    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary,bestDsrRows,stockAlertRows,STOCK_CLOSING,STOCK_OPENING_RECEIVING};
 </script>
 </body>
 </html>
