@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=18').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=19').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -311,6 +311,7 @@
       <div><label for="daySel">Date</label><input id="daySel" type="date"></div>
     </div>
 
+    <p class="small hidden" id="locHoursNote" style="margin:8px 2px"></p>
     <div id="dashPane">
     <h2 id="dashTitle">Dashboard</h2>
     <div id="cards"></div>
@@ -358,6 +359,7 @@
 
     <section id="liveLocationSection" class="hidden">
       <h2>DSR Live Location (Admin Only)</h2>
+      <p class="small">🕘 DSR tracking hours: 9:00 AM – 6:00 PM PKT only. 6 PM ke baad live sharing band ho jati hai — battery bhi bachegi. 🔋</p>
       <p class="small" id="liveLocNote">Loading locations…</p>
       <div id="liveMap" aria-label="DSR live location map"></div>
       <h3 class="locdetailhead">DSR Detail</h3>
@@ -2909,32 +2911,60 @@ function stopLiveLocation(){
   if(liveTimer){ clearInterval(liveTimer); liveTimer=null; }
 }
 /* ---- Sharing own location (DSR ONLY; admin/TSM/demo never share,
-   owner 21 Dec: "don't use admin location, we track only DSR") ---- */
+   owner 21 Dec: "don't use admin location, we track only DSR").
+   Owner 22 Dec: tracking 9am-6pm PKT only; outside sharing stops
+   (GPS off, battery saving) and auto-resumes at 9am PKT. ---- */
+let locSchedTimer=null, locSharingOn=false;
+function pktHour(){
+  try{ return Number(new Intl.DateTimeFormat("en-GB",
+    {timeZone:"Asia/Karachi",hour:"numeric",hour12:false}).format(new Date()))%24; }
+  catch(e){ return new Date().getHours(); }
+}
+function inTrackingHours(){ const h=pktHour(); return h>=9&&h<18; }
+function updateLocHoursNote(){
+  const el=$("locHoursNote"); if(!el) return;
+  const show=!!(user&&user.role==="dsr"&&!user.admin&&!DEMO_MODE);
+  el.classList.toggle("hidden",!show);
+  if(show) el.textContent=inTrackingHours()
+    ? "📍 Live location ON hai (9 AM – 6 PM PKT). 6 PM par khud band ho jayegi — battery bachegi. 🔋"
+    : "📍 Live location band hai — tracking sirf 9 AM – 6 PM PKT hoti hai. Battery saving on hai. 🔋";
+}
 async function startLocationSharing(){
+  updateLocHoursNote();
   if(!user||DEMO_MODE||!sb) return;
   if(user.role!=="dsr"||user.admin){ stopLocationSharing(); return; }
+  if(locSchedTimer) clearInterval(locSchedTimer);
+  const tick=async()=>{
+    updateLocHoursNote();
+    if(inTrackingHours()){ if(!locSharingOn) await beginLocationSharing(); }
+    else if(locSharingOn) haltLocationSharing();
+  };
+  tick();
+  locSchedTimer=setInterval(tick,30000);
+}
+async function beginLocationSharing(){
   const username=String(user.username||"").replace(/^@/,"");
   const code=user.dsr_code;
   if(!username||!code) return;
+  locSharingOn=true;
   try{
     const {data:{session}}=await sb.auth.getSession();
     const b=window.AndroidBridge;
     if(b&&typeof b.startLocationSharing==="function"&&session){
       b.startLocationSharing(username,code,user.name||username,
         session.access_token,session.refresh_token,SUPABASE_URL,SUPABASE_ANON_KEY);
-      return; // native foreground service owns updates in the APK
+      return; // native service also enforces 9-6 PKT itself (APK v1.6+)
     }
   }catch(e){}
   if(!navigator.geolocation||geoWatchId!==null) return;
   const send=async pos=>{
+    if(!inTrackingHours()){ haltLocationSharing(); return; }
     geoLastPos=pos;
     if(Date.now()-geoLastSent<55000) return;
     geoLastSent=Date.now();
     try{ await sb.from("dsr_location_history").insert({
       dsr_code:code,username,lat:pos.coords.latitude,
       lng:pos.coords.longitude,accuracy:pos.coords.accuracy||null}); }catch(e){}
-    /* Low-accuracy fix (>100m) goes to history only — never move the
-       live pin to an inexact point (Naveed jumps, 20 Dec). */
     if(!(pos.coords.accuracy!=null&&pos.coords.accuracy<=100)) return;
     try{ await sb.from("dsr_locations").upsert({
       dsr_code:code,username,display_name:user.name||username,
@@ -2945,14 +2975,19 @@ async function startLocationSharing(){
   geoWatchId=navigator.geolocation.watchPosition(send,()=>{},
     {enableHighAccuracy:true,maximumAge:30000,timeout:20000});
 }
-function stopLocationSharing(){
-  try{
-    const b=window.AndroidBridge;
+function haltLocationSharing(){
+  locSharingOn=false;
+  try{ const b=window.AndroidBridge;
     if(b&&typeof b.stopLocationSharing==="function") b.stopLocationSharing();
   }catch(e){}
   if(geoWatchId!==null&&navigator.geolocation)
     navigator.geolocation.clearWatch(geoWatchId);
   geoWatchId=null; geoLastSent=0; geoLastPos=null;
+}
+function stopLocationSharing(){
+  if(locSchedTimer){ clearInterval(locSchedTimer); locSchedTimer=null; }
+  haltLocationSharing();
+  updateLocHoursNote();
   stopLiveLocation();
 }
 
