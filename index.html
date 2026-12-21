@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=13').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=14').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -213,7 +213,7 @@
   .besthero-download:active{transform:scale(.98)}
   .besthero-dlstatus{margin-top:8px;font-size:12.5px;color:#f7e8d0;min-height:16px}
   .besthero-photo{flex:1 1 48%;border-left:5px solid #d4af37;min-width:0;background:#3d0000;display:flex;align-items:center;justify-content:center}
-  .besthero-photo img{width:100%;height:100%;display:block;object-fit:contain;object-position:center}
+  .besthero-photo img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 18%}
   @media (max-width:430px){.besthero-main{min-height:300px}.besthero-heading div:first-child{font-size:22px}.besthero-heading .besthero-fmo{font-size:17px}.besthero-heading .besthero-trader{font-size:14px}.besthero-name{font-size:27px}.besthero-title{font-size:14px}.besthero-info{padding:14px 12px}}
 </style>
 </head>
@@ -2026,7 +2026,7 @@ function renderBestDsr(dir,day){
     +'<p class="small">Ranking 1 to down, % only. Tap a DSR name for KPI detail. '
     +"Score: Ach 35 + CP 25 + UP 20 + LPPC 10 + Strike 10.</p>"
     +((rows.length&&DSR_PHOTOS[rows[0].dsr])
-      ?'<div class="besthero"><div class="besthero-heading"><img class="besthero-logo" src="'+BISCONNI_LOGO+'" alt="Bisconni"><div class="besthero-brand">Bisconni</div><div class="besthero-fmo">Best DSR FMO December-26</div><div class="besthero-trader">Kaynaat Traders-Hafizabad</div></div><div class="besthero-main"><div class="besthero-info">'
+      ?'<div class="besthero"><div class="besthero-heading"><img class="besthero-logo" src="'+BISCONNI_LOGO+'" alt="Bisconni"><div class="besthero-fmo">Best DSR FMO December-26</div><div class="besthero-trader">Kaynaat Traders-Hafizabad</div></div><div class="besthero-main"><div class="besthero-info">'
         +'<div class="besthero-rank">RANK #1</div>'
         +'<div class="besthero-title">Current Best<br>Achiever</div>'
         +'<div class="besthero-name">'+esc(rows[0].name)+"</div>"
@@ -2088,17 +2088,16 @@ async function bestHeroCanvas(row,beltLabel,day){
   const loadImg=src=>new Promise((res,rej)=>{ const im=new Image();
     im.onload=()=>res(im); im.onerror=rej; im.src=src; });
   const [img,logoImg]=await Promise.all([loadImg(DSR_PHOTOS[row.dsr]),loadImg(BISCONNI_LOGO)]);
-  /* Photo panel right (square suit crop, no extreme upscale) */
-  const px=640,py=306,pw=384,ph=620,scale=Math.min(pw/img.width,ph/img.height);
+  /* Photo panel right: cover/zoom fills panel, no empty bars, face kept full (18% focal) */
+  const px=640,py=306,pw=384,ph=620,scale=Math.max(pw/img.width,ph/img.height);
   const dw=img.width*scale,dh=img.height*scale;
   x.save(); heroRoundRect(x,px,py,pw,ph,24); x.clip();
-  x.fillStyle="#3d0000"; x.fillRect(px,py,pw,ph); x.drawImage(img,px+(pw-dw)/2,py+(ph-dh)/2,dw,dh); x.restore();
+  x.drawImage(img,px+(pw-dw)/2,py-(dh-ph)*0.18,dw,dh); x.restore();
   x.strokeStyle="#d4af37"; x.lineWidth=6; heroRoundRect(x,px,py,pw,ph,24); x.stroke();
   x.textBaseline="middle"; x.textAlign="center";
   x.drawImage(logoImg,(W-300)/2,24,300,126);
-  x.fillStyle="#ffffff"; x.font="900 42px Arial,sans-serif"; x.fillText("Bisconni",W/2,176);
-  x.fillStyle="#f2c94c"; x.font="900 38px Arial,sans-serif"; x.fillText("Best DSR FMO December-26",W/2,220);
-  x.fillStyle="#f7e8d0"; x.font="700 32px Arial,sans-serif"; x.fillText("Kaynaat Traders-Hafizabad",W/2,260);
+  x.fillStyle="#f2c94c"; x.font="900 38px Arial,sans-serif"; x.fillText("Best DSR FMO December-26",W/2,192);
+  x.fillStyle="#f7e8d0"; x.font="700 32px Arial,sans-serif"; x.fillText("Kaynaat Traders-Hafizabad",W/2,236);
   x.fillStyle="#d4af37"; x.fillRect(56,282,W-112,4); x.textAlign="left";
   x.fillStyle="#d4af37"; heroRoundRect(x,56,306,210,58,29); x.fill();
   x.fillStyle="#5c0000"; x.font="900 30px Arial,sans-serif"; x.fillText("RANK #1",92,336);
