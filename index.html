@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=14').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=15').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -197,7 +197,7 @@
   .besthero-heading .besthero-brand{font-size:25px;font-weight:900;letter-spacing:.03em}
   .besthero-heading .besthero-fmo{color:#f2c94c;font-size:20px;font-weight:900}
   .besthero-heading .besthero-trader{color:#f7e8d0;font-size:16px;font-weight:700}
-  .besthero-main{display:flex;min-height:420px}
+  .besthero-main{display:flex;min-height:460px}
   .besthero-info{flex:1 1 52%;padding:18px 16px;display:flex;flex-direction:column;justify-content:center;min-width:0}
   .besthero-rank{align-self:flex-start;background:#d4af37;color:#5c0000;font-weight:900;letter-spacing:.06em;padding:6px 16px;border-radius:999px;font-size:14px}
   .besthero-title{color:#f2c94c;font-weight:900;letter-spacing:.04em;font-size:17px;line-height:1.25;margin-top:16px;text-transform:uppercase}
@@ -212,9 +212,9 @@
   .besthero-download{margin-top:14px;align-self:flex-start;background:#d4af37;color:#5c0000;border:none;border-radius:999px;padding:10px 18px;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
   .besthero-download:active{transform:scale(.98)}
   .besthero-dlstatus{margin-top:8px;font-size:12.5px;color:#f7e8d0;min-height:16px}
-  .besthero-photo{flex:1 1 48%;border-left:5px solid #d4af37;min-width:0;background:#3d0000;display:flex;align-items:center;justify-content:center}
+  .besthero-photo{flex:0 1 280px;border-left:5px solid #d4af37;min-width:0;background:#3d0000;display:flex;align-items:center;justify-content:center}
   .besthero-photo img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 18%}
-  @media (max-width:430px){.besthero-main{min-height:300px}.besthero-heading div:first-child{font-size:22px}.besthero-heading .besthero-fmo{font-size:17px}.besthero-heading .besthero-trader{font-size:14px}.besthero-name{font-size:27px}.besthero-title{font-size:14px}.besthero-info{padding:14px 12px}}
+  @media (max-width:430px){.besthero-main{min-height:340px}.besthero-photo{flex-basis:46%}.besthero-heading div:first-child{font-size:22px}.besthero-heading .besthero-fmo{font-size:17px}.besthero-heading .besthero-trader{font-size:14px}.besthero-name{font-size:27px}.besthero-title{font-size:14px}.besthero-info{padding:14px 12px}}
 </style>
 </head>
 <body>
