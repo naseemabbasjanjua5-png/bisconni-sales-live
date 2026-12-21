@@ -1034,6 +1034,10 @@ function addDaysISO(iso,n){ const [y,m,d]=String(iso||"").split("-").map(Number)
 function nextWorkingDay(iso){ let d=addDaysISO(iso,1);
   while(weekdayOf(d)===5) d=addDaysISO(d,1);
   return d; }
+/* PJP names differ by stray spaces/case between dump and universe
+   (e.g. Shahbaz universe "HASSAN TOWN  - FSD-134" double space vs dump
+   single space) — exact match gave 0 section shops. Normalise. */
+function normPjp(v){ return String(v||"").replace(/\s+/g," ").trim().toUpperCase(); }
 function todaySection(data,codes,day){
   /* Booking day = day (real today, passed by caller); execution =
      next working day; per DSR, PJPs from his most recent earlier
@@ -1049,14 +1053,29 @@ function todaySection(data,codes,day){
       if(r[1]===code&&r[0]<executionDay&&weekdayOf(r[0])===wd&&r[0]>best) best=r[0];
     if(!best) continue;
     if(!inferredFrom.includes(best)) inferredFrom.push(best);
+    const pjpsBefore=sectionKeys.size;
     for(const r of data.dump){
       if(r[1]!==code||r[0]!==best||!r[6]||/^un ?planned/i.test(r[6])) continue;
-      sectionKeys.add(code+"|"+r[6]);
+      sectionKeys.add(code+"|"+normPjp(r[6]));
       if(!workedPjps.includes(r[6])) workedPjps.push(r[6]);
+    }
+    /* Fallback: inferred PJP matches no universe shop for this DSR
+       (renamed PJP) — recover section from the universe PJPs of the
+       outlets he actually sold to that day. */
+    const uniPjps=new Set(data.universe.filter(r=>r[0]===code).map(r=>normPjp(r[4])));
+    const matched=[...sectionKeys].slice(pjpsBefore).some(k=>uniPjps.has(k.split("|")[1]));
+    if(!matched){
+      const uniByOutlet=new Map(data.universe.filter(r=>r[0]===code).map(r=>[r[2],r[4]]));
+      for(const r of data.dump){
+        if(r[1]!==code||r[0]!==best) continue;
+        const up=uniByOutlet.get(r[3]);
+        if(up){ sectionKeys.add(code+"|"+normPjp(up));
+          if(!workedPjps.includes(up)) workedPjps.push(up); }
+      }
     }
   }
   const seen=new Map();
-  data.universe.forEach(r=>{ if(sectionKeys.has(r[0]+"|"+r[4])&&!seen.has(r[2])) seen.set(r[2],r); });
+  data.universe.forEach(r=>{ if(sectionKeys.has(r[0]+"|"+normPjp(r[4]))&&!seen.has(r[2])) seen.set(r[2],r); });
   return {dayRows,workedPjps,seen,hasData:false,executionDay,
     inferred:sectionKeys.size>0,inferredFrom:inferredFrom.sort()};
 }
@@ -2361,7 +2380,7 @@ function updateReportBar(){
 /* ================= DSR LIVE LOCATION =================
    Admin only: real OpenStreetMap (Leaflet), pins from dsr_locations,
    refreshed every 30s; tap a DSR/pin to zoom to his exact location.
-   DSR/TSM: location sharing starts on login. In the APK the native
+   DSR only: location sharing starts on DSR login (admin/TSM never). In the APK the native
    foreground service does it (simple allow dialog on first launch);
    in a browser, geolocation watch upserts the own row every 60s.
    Demo mode: no section, no sharing, no fetch. RLS enforces all of
@@ -2406,27 +2425,47 @@ async function refreshLiveLocations(fit){
     .order("updated_at",{ascending:false});
   const note=$("liveLocNote"), list=$("liveLocList");
   if(error){ note.textContent="Live location table not ready yet — run supabase/locations.sql in Supabase. ("+error.message+")"; return; }
-  liveRows=(data||[]).filter(r=>isFinite(r.lat)&&isFinite(r.lng));
+  /* DSR only: drop any admin/TSM rows (username-keyed) if present. */
+  const dsrCodes=new Set(USER_DIRECTORY.filter(u=>u.role==="dsr").map(u=>u.code));
+  liveRows=(data||[]).filter(r=>isFinite(r.lat)&&isFinite(r.lng)&&dsrCodes.has(r.dsr_code));
+  /* Pin = latest ACCURATE point: if the live row is >100m accuracy,
+     fall back to the newest history point <=100m for the pin. */
+  for(const r of liveRows){
+    r.lowAccuracy=!!(r.accuracy&&r.accuracy>100);
+    if(r.lowAccuracy){
+      try{
+        const {data:hist}=await sb.from("dsr_location_history")
+          .select("lat,lng,accuracy,recorded_at").eq("dsr_code",r.dsr_code)
+          .lte("accuracy",100).order("recorded_at",{ascending:false}).limit(1);
+        if(hist&&hist[0]){ r.pinLat=hist[0].lat; r.pinLng=hist[0].lng;
+          r.pinAt=hist[0].recorded_at; r.pinAccuracy=hist[0].accuracy; }
+      }catch(e){}
+    }
+    if(r.pinLat===undefined){ r.pinLat=r.lat; r.pinLng=r.lng;
+      r.pinAt=r.updated_at; r.pinAccuracy=r.accuracy; }
+  }
   const map=ensureLiveMap();
   if(!map){ note.textContent="Map could not load. Check internet and reopen Live Location."; return; }
   const seen=new Set(), bounds=[];
   for(const r of liveRows){
-    seen.add(r.dsr_code); bounds.push([r.lat,r.lng]);
-    const st=locStatus(r.updated_at);
+    seen.add(r.dsr_code); bounds.push([r.pinLat,r.pinLng]);
+    const st=locStatus(r.pinAt);
     const name=locName(r);
+    const accTxt=r.pinAccuracy?("Accuracy ±"+Math.round(r.pinAccuracy)+" m"):"Accuracy —";
     const popup="<b>"+esc(name)+"</b><br>"+esc(locTown(r))+" · "+esc(locDistributor(r))+"<br>"+esc(st.label)
-      +"<br>"+Number(r.lat).toFixed(6)+", "+Number(r.lng).toFixed(6);
+      +"<br>"+accTxt+(r.lowAccuracy?"<br>Latest fix low accuracy (±"+Math.round(r.accuracy)+" m) — pin shows last accurate point":"")
+      +"<br>"+Number(r.pinLat).toFixed(6)+", "+Number(r.pinLng).toFixed(6);
     const icon=pinIcon(pinInitial(name),st.cls,false);
     if(liveMarkers[r.dsr_code]){
-      liveMarkers[r.dsr_code].setLatLng([r.lat,r.lng]).setIcon(icon).setPopupContent(popup);
+      liveMarkers[r.dsr_code].setLatLng([r.pinLat,r.pinLng]).setIcon(icon).setPopupContent(popup);
     }else{
-      liveMarkers[r.dsr_code]=L.marker([r.lat,r.lng],{icon}).addTo(map)
+      liveMarkers[r.dsr_code]=L.marker([r.pinLat,r.pinLng],{icon}).addTo(map)
         .bindPopup(popup).on("click",()=>selectLiveDsr(r.dsr_code,false));
     }
   }
   for(const code of Object.keys(liveMarkers))
     if(!seen.has(code)){ map.removeLayer(liveMarkers[code]); delete liveMarkers[code]; }
-  const liveCount=liveRows.filter(r=>locStatus(r.updated_at).cls==="live").length;
+  const liveCount=liveRows.filter(r=>locStatus(r.pinAt).cls==="live").length;
   note.textContent=liveRows.length
     ? liveRows.length+" DSR location(s) · "+liveCount+" live now · updates every 30 seconds. Tap a DSR for exact location."
     : "No DSR location yet. DSR app kholein aur location Allow karein, phir yahan nazar aayega.";
@@ -2435,12 +2474,14 @@ async function refreshLiveLocations(fit){
     const sb2=SEED_BY_CODE[b.dsr_code]||{tsm:"",name:b.display_name||b.username};
     return dsrOrderCmp(sa,sb2);});
   list.innerHTML=sorted.map(r=>{
-    const st=locStatus(r.updated_at);
+    const st=locStatus(r.pinAt);
     return '<button type="button" class="locrow'+(r.dsr_code===liveSelected?" selected":"")
       +'" data-loc-code="'+esc(r.dsr_code)+'"><span class="locdot '+st.cls+'"></span>'
       +'<span class="locname"><b>'+esc(locName(r))+'</b><span>'
-      +esc(locTown(r))+" · "+esc(locDistributor(r))+'</span></span>'
-      +'<span class="locwhen">'+esc(st.label)+'<br>'+esc(new Date(r.updated_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))+'</span></button>';
+      +esc(locTown(r))+" · "+esc(locDistributor(r))
+      +(r.pinAccuracy?(" · ±"+Math.round(r.pinAccuracy)+" m"):"")
+      +(r.lowAccuracy?" · low-accuracy fix ignored":"")+'</span></span>'
+      +'<span class="locwhen">'+esc(st.label)+'<br>'+esc(new Date(r.pinAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))+'</span></button>';
   }).join("")||'<div class="locrow">No location received yet.</div>';
   list.querySelectorAll("[data-loc-code]").forEach(b=>
     b.addEventListener("click",()=>selectLiveDsr(b.dataset.locCode,true)));
@@ -2454,7 +2495,7 @@ function selectLiveDsr(code,scroll){
   document.querySelectorAll("#liveLocList .locrow").forEach(b=>
     b.classList.toggle("selected",b.dataset.locCode===code));
   const map=ensureLiveMap(); if(!map) return;
-  map.flyTo([r.lat,r.lng],17); // exact location
+  map.flyTo([r.pinLat,r.pinLng],17); // exact (accurate) location
   const m=liveMarkers[code];
   if(m) setTimeout(()=>m.openPopup(),650);
   if(scroll) $("liveMap").scrollIntoView({behavior:"smooth",block:"start"});
@@ -2469,11 +2510,13 @@ function openLiveLocation(){
 function stopLiveLocation(){
   if(liveTimer){ clearInterval(liveTimer); liveTimer=null; }
 }
-/* ---- Sharing own location (DSR/TSM only; admin/demo never share) ---- */
+/* ---- Sharing own location (DSR ONLY; admin/TSM/demo never share,
+   owner 21 Dec: "don't use admin location, we track only DSR") ---- */
 async function startLocationSharing(){
-  if(!user||user.admin||DEMO_MODE||!sb) return;
+  if(!user||DEMO_MODE||!sb) return;
+  if(user.role!=="dsr"||user.admin){ stopLocationSharing(); return; }
   const username=String(user.username||"").replace(/^@/,"");
-  const code=user.role==="dsr"?user.dsr_code:username;
+  const code=user.dsr_code;
   if(!username||!code) return;
   try{
     const {data:{session}}=await sb.auth.getSession();
@@ -2492,6 +2535,9 @@ async function startLocationSharing(){
     try{ await sb.from("dsr_location_history").insert({
       dsr_code:code,username,lat:pos.coords.latitude,
       lng:pos.coords.longitude,accuracy:pos.coords.accuracy||null}); }catch(e){}
+    /* Low-accuracy fix (>100m) goes to history only — never move the
+       live pin to an inexact point (Naveed jumps, 20 Dec). */
+    if(pos.coords.accuracy&&pos.coords.accuracy>100) return;
     try{ await sb.from("dsr_locations").upsert({
       dsr_code:code,username,display_name:user.name||username,
       lat:pos.coords.latitude,lng:pos.coords.longitude,
