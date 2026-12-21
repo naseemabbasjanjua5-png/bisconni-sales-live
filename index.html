@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=17').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=18').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -2488,12 +2488,11 @@ function renderMvrDsr(el){
       ).join("")
       +"</div>"
       +'<div class="mvrphoto"><h3>Shop Photo <span class="req">* Mandatory</span></h3>'
-      +'<p class="small" style="color:#555">Take a photo of the shop / display. Upload will open only after all brands and photo are complete.</p>'
+      +'<p class="small" style="color:#555">Take a live photo of the shop / display with the camera. Gallery photos are not allowed. Upload will open only after all brands and photo are complete.</p>'
       +(mvrPhotoUrl?'<img class="mvrphotoprev" src="'+mvrPhotoUrl+'" alt="Shop photo preview">'
         :(mvrExistingPhoto?'<p class="small" style="color:#177245;font-weight:700">✓ Photo already uploaded for this shop. You can replace it.</p>':""))
       +'<div class="mvrphotobtns">'
-      +'<label>📷 Take Photo<input id="mvrCamera" type="file" accept="image/*" capture="environment" hidden></label>'
-      +'<label class="gallery">🖼 Gallery<input id="mvrGallery" type="file" accept="image/*" hidden></label>'
+      +'<label>📷 Take Live Photo<input id="mvrCamera" type="file" accept="image/*" capture="environment" hidden></label>'
       +'</div></div>'
       +'<button type="button" class="mvrupload" id="mvrUploadBtn"'
       +(mvrBusy||answered<brands.length||(!mvrPhotoBlob&&!mvrExistingPhoto)?" disabled":"")+">"
@@ -2506,7 +2505,7 @@ function renderMvrDsr(el){
         mvrAnswers[btn.dataset.mvrBrand]=btn.dataset.mvrVal==="yes";
         renderMvr();
       }));
-    ["mvrCamera","mvrGallery"].forEach(id=>{ const inp=$(id);
+    ["mvrCamera"].forEach(id=>{ const inp=$(id);
       inp.addEventListener("change",async()=>{ if(inp.files&&inp.files[0]) await setMvrPhoto(inp.files[0]); }); });
     $("mvrUploadBtn").addEventListener("click",uploadMvr);
     return;
