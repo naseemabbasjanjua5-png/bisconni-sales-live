@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=21').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=22').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -366,7 +366,7 @@
 
     <div id="dashPane">
     <div id="updateBanner" role="status">
-      <div class="ut" id="updateBannerText">Nayi app update available hai.</div>
+      <div class="ut" id="updateBannerText">New APK version is available</div>
       <button type="button" id="updateBannerBtn">Update</button>
     </div>
     <h2 id="dashTitle">Dashboard</h2>
@@ -2881,8 +2881,7 @@ async function checkAppUpdate(manual){
     const newer=cur!==null&&Number(info.versionCode)>cur;
     const banner=$("updateBanner");
     if(banner) banner.classList.toggle("show",!!newer);
-    if(newer) $("updateBannerText").textContent=
-      "Nayi app update available hai — v"+info.versionName+". Update dabayen.";
+    if(newer) $("updateBannerText").textContent="New APK version is available";
     if(status) status.textContent=newer
       ? "Update available: v"+info.versionName+(info.notes?" — "+info.notes:"")
       : cur===null
