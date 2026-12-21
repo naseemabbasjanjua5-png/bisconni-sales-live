@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=16').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=17').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -176,6 +176,14 @@
   .mvrbrandrow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f6eaea;font-size:13.5px}
   .mvrbrandrow:last-child{border-bottom:none}
   .mvryes{color:#177245;font-weight:800}.mvrno{color:#b00020;font-weight:800}
+  .mvrphoto{background:#fff;color:#222;border-radius:12px;padding:12px;margin-top:12px}
+  .mvrphoto h3{margin:0 0 4px;color:#800000;font-size:16px}
+  .mvrphoto .req{color:#b00020;font-weight:800}
+  .mvrphotobtns{display:flex;gap:8px;margin-top:10px}
+  .mvrphotobtns label{flex:1;text-align:center;background:#800000;color:#fff;font-weight:800;padding:13px 6px;border-radius:10px;cursor:pointer}
+  .mvrphotobtns label.gallery{background:#fff;color:#800000;border:2px solid #800000}
+  .mvrphotoprev{width:100%;max-height:340px;object-fit:cover;border-radius:10px;margin-top:10px;display:block}
+  .mvrviewphoto{width:100%;max-height:420px;object-fit:contain;background:#111;border-radius:10px;margin:8px 0;display:block}
   /* Best DSR December ranking (Hafizabad belt first, % only) */
   .bestrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;color:#222;
     border:none;border-bottom:1px solid #f0e2e2;border-radius:0;padding:11px 12px;cursor:pointer}
@@ -2367,6 +2375,8 @@ function renderNewReports(dir,day){
 let mvrRows=null, mvrLoadedKey="", mvrOpenShop=null, mvrAnswers={};
 let mvrSearch="", mvrAdminSearch="", mvrMsg="", mvrErr="", mvrBusy=false;
 let mvrExpanded=new Set();
+let mvrPhotoBlob=null,mvrPhotoUrl="",mvrExistingPhoto="";
+let mvrSignedUrls={};
 function mvrBrandGroups(source){
   const present=new Set();
   const add=b=>{ const c=canonBrand(b); if(c) present.add(c); };
@@ -2477,17 +2487,27 @@ function renderMvrDsr(el){
         }).join("")
       ).join("")
       +"</div>"
+      +'<div class="mvrphoto"><h3>Shop Photo <span class="req">* Mandatory</span></h3>'
+      +'<p class="small" style="color:#555">Take a photo of the shop / display. Upload will open only after all brands and photo are complete.</p>'
+      +(mvrPhotoUrl?'<img class="mvrphotoprev" src="'+mvrPhotoUrl+'" alt="Shop photo preview">'
+        :(mvrExistingPhoto?'<p class="small" style="color:#177245;font-weight:700">✓ Photo already uploaded for this shop. You can replace it.</p>':""))
+      +'<div class="mvrphotobtns">'
+      +'<label>📷 Take Photo<input id="mvrCamera" type="file" accept="image/*" capture="environment" hidden></label>'
+      +'<label class="gallery">🖼 Gallery<input id="mvrGallery" type="file" accept="image/*" hidden></label>'
+      +'</div></div>'
       +'<button type="button" class="mvrupload" id="mvrUploadBtn"'
-      +(mvrBusy||answered<brands.length?" disabled":"")+">"
+      +(mvrBusy||answered<brands.length||(!mvrPhotoBlob&&!mvrExistingPhoto)?" disabled":"")+">"
       +(mvrBusy?"Uploading…":"Upload")+"</button>";
     el.innerHTML=html;
     $("mvrBackBtn").addEventListener("click",()=>{
-      mvrOpenShop=null; mvrAnswers={}; mvrMsg=""; renderMvr(); });
+      mvrOpenShop=null; mvrAnswers={}; mvrMsg=""; clearMvrPhoto(); renderMvr(); });
     el.querySelectorAll("[data-mvr-brand]").forEach(btn=>
       btn.addEventListener("click",()=>{
         mvrAnswers[btn.dataset.mvrBrand]=btn.dataset.mvrVal==="yes";
         renderMvr();
       }));
+    ["mvrCamera","mvrGallery"].forEach(id=>{ const inp=$(id);
+      inp.addEventListener("change",async()=>{ if(inp.files&&inp.files[0]) await setMvrPhoto(inp.files[0]); }); });
     $("mvrUploadBtn").addEventListener("click",uploadMvr);
     return;
   }
@@ -2529,8 +2549,34 @@ function renderMvrDsr(el){
       mvrOpenShop=sh; mvrMsg="";
       const prev=doneByShop[sh[2]];
       mvrAnswers=prev&&prev.brands?{...prev.brands}:{};
+      clearMvrPhoto(); mvrExistingPhoto=prev&&prev.photo_path?prev.photo_path:"";
       renderMvr(); window.scrollTo({top:0,behavior:"auto"});
     }));
+}
+function clearMvrPhoto(){
+  if(mvrPhotoUrl&&mvrPhotoUrl.startsWith("blob:")) URL.revokeObjectURL(mvrPhotoUrl);
+  mvrPhotoBlob=null; mvrPhotoUrl=""; mvrExistingPhoto="";
+}
+async function setMvrPhoto(file){
+  try{
+    const bmp=await createImageBitmap(file);
+    const scale=Math.min(1,1280/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(bmp.width*scale));
+    c.height=Math.max(1,Math.round(bmp.height*scale));
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    mvrPhotoBlob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.78));
+    if(mvrPhotoUrl.startsWith("blob:")) URL.revokeObjectURL(mvrPhotoUrl);
+    mvrPhotoUrl=URL.createObjectURL(mvrPhotoBlob); mvrErr="";
+  }catch(e){ mvrErr="Photo could not be read. Please take the photo again."; }
+  renderMvr();
+}
+async function mvrPhotoSignedUrl(path){
+  if(!path||DEMO_MODE||!sb) return "";
+  if(mvrSignedUrls[path]) return mvrSignedUrls[path];
+  const {data,error}=await sb.storage.from("mvr-photos").createSignedUrl(path,3600);
+  if(error||!data) return "";
+  mvrSignedUrls[path]=data.signedUrl; return data.signedUrl;
 }
 async function uploadMvr(){
   if(mvrBusy||!mvrOpenShop) return;
@@ -2539,11 +2585,15 @@ async function uploadMvr(){
     mvrErr="Please mark Yes or No for every brand before Upload.";
     renderMvr(); return;
   }
+  if(!mvrPhotoBlob&&!mvrExistingPhoto){
+    mvrErr="Shop photo is mandatory. Please take a photo before Upload.";
+    renderMvr(); return;
+  }
   const sh=mvrOpenShop, day=toISODate(new Date());
   const row={dsr_code:user.dsr_code||user.id,
     username:String(user.username||"").replace(/^@/,""),
     shop_code:sh[2],shop_name:sh[3],town:sh[6]||"",pjp:sh[4]||"",
-    visit_date:day,brands:{...mvrAnswers}};
+    visit_date:day,brands:{...mvrAnswers},photo_path:mvrExistingPhoto||null};
   mvrBusy=true; mvrErr=""; renderMvr();
   try{
     if(DEMO_MODE){
@@ -2551,14 +2601,22 @@ async function uploadMvr(){
         &&r.shop_code===row.shop_code&&r.visit_date===day));
       mvrRows.unshift({...row,created_at:new Date().toISOString()});
     }else{
+      if(mvrPhotoBlob){
+        const safe=String(sh[2]).replace(/[^A-Za-z0-9_-]/g,"_");
+        const path=(user.dsr_code||user.id)+"/"+day+"/"+safe+"-"+Date.now()+".jpg";
+        const up=await sb.storage.from("mvr-photos")
+          .upload(path,mvrPhotoBlob,{contentType:"image/jpeg",upsert:true});
+        if(up.error) throw up.error;
+        row.photo_path=path;
+      }
       const {error}=await sb.from("mvr_visits")
         .upsert(row,{onConflict:"dsr_code,shop_code,visit_date"});
       if(error) throw error;
       mvrRows=null; mvrLoadedKey="";
       await loadMvr();
     }
-    mvrMsg="Uploaded ✓ "+sh[3]+" — brand availability saved.";
-    mvrOpenShop=null; mvrAnswers={};
+    mvrMsg="Uploaded ✓ "+sh[3]+" — brands and shop photo saved.";
+    mvrOpenShop=null; mvrAnswers={}; clearMvrPhoto();
   }catch(e){
     mvrErr="Upload failed: "+(e&&e.message?e.message:e)
       +" — check internet and try again.";
@@ -2574,6 +2632,8 @@ function mvrDetailHtml(r,dsrName,timeTxt){
     +'<br><b>Town:</b> '+esc(titleTown(r.town||"")||"—")
     +' &nbsp; <b>Route:</b> '+esc(r.pjp||"—")
     +' &nbsp; <b>Shop Code:</b> '+esc(r.shop_code||"—")+'</div>'
+    +(r.photo_path?'<img class="mvrviewphoto" data-mvr-photo="'+esc(r.photo_path)+'" alt="Shop photo">'
+      :'<p class="small">No shop photo uploaded.</p>')
     +(keys.length?mvrBrandGroups(keys).map(g=>'<div class="mvrcat">'+esc(g.name)+'</div>'
       +g.brands.map(b=>'<div class="mvrbrandrow"><span>'+esc(b)+'</span><span class="'
         +(values[b]?"mvryes":"mvrno")+'">'+(values[b]?"✓ Yes":"✗ No")+'</span></div>').join("")
@@ -2615,6 +2675,10 @@ function renderMvrView(el){
         +(open?mvrDetailHtml(r,nameByCode[r.dsr_code]||r.dsr_code,timeTxt):"");
     }).join("")+"</div>";
   el.innerHTML=html;
+  el.querySelectorAll("[data-mvr-photo]").forEach(async img=>{
+    const url=await mvrPhotoSignedUrl(img.dataset.mvrPhoto);
+    if(url) img.src=url; else img.alt="Photo could not be loaded";
+  });
   const search=$("mvrAdminSearch");
   search.addEventListener("input",()=>{
     mvrAdminSearch=search.value; renderMvr();
