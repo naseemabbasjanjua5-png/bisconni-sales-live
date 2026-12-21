@@ -159,6 +159,14 @@
   .mvrbrandsum .yes{color:#177245;font-weight:700}
   .mvrbrandsum .no{color:#b00020;font-weight:700}
   .mvrbrandsum .cat{color:#800000;font-weight:800}
+  .mvrcollapsed{cursor:pointer;width:100%;text-align:left}
+  .mvrexpand{flex:0 0 auto;font-weight:800;color:#800000;font-size:18px}
+  .mvrcountavail{flex:0 0 auto;font-weight:700;font-size:12.5px;background:#f3e2e2;color:#800000;padding:3px 10px;border-radius:999px}
+  .mvrdetail{background:#fff;color:#222;border-top:1px solid #f0e2e2;padding:8px 12px 12px}
+  .mvrdetail .meta{font-size:13px;color:#444;margin:4px 0 8px;line-height:1.5}
+  .mvrbrandrow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f6eaea;font-size:13.5px}
+  .mvrbrandrow:last-child{border-bottom:none}
+  .mvryes{color:#177245;font-weight:800}.mvrno{color:#b00020;font-weight:800}
 </style>
 </head>
 <body>
@@ -2043,7 +2051,7 @@ async function loadRoute(){
     .gte("recorded_at",day+"T00:00:00").lt("recorded_at",addDaysISO(day,1)+"T00:00:00")
     .order("recorded_at",{ascending:true}).limit(5000);
   if(error){ drawRoute([],"Location history table not ready yet — run supabase/location_history.sql in Supabase. ("+error.message+")"); return; }
-  const pts=(data||[]).filter(r=>isFinite(r.lat)&&isFinite(r.lng)).map(r=>({
+  const pts=(data||[]).filter(r=>isFinite(r.lat)&&isFinite(r.lng)&&Math.abs(r.lat)<=90&&Math.abs(r.lng)<=180&&r.accuracy!=null&&r.accuracy<=100).map(r=>({
     lat:r.lat,lng:r.lng,
     time:new Date(r.recorded_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}));
   drawRoute(pts,pts.length?pts.length+" location points on "+day+"."
@@ -2064,6 +2072,7 @@ function renderNewReports(dir,day){
    Demo mode: dummy visits, upload stays on this screen only. */
 let mvrRows=null, mvrLoadedKey="", mvrOpenShop=null, mvrAnswers={};
 let mvrSearch="", mvrAdminSearch="", mvrMsg="", mvrErr="", mvrBusy=false;
+let mvrExpanded=new Set();
 function mvrBrandGroups(source){
   const present=new Set();
   const add=b=>{ const c=canonBrand(b); if(c) present.add(c); };
@@ -2262,6 +2271,21 @@ async function uploadMvr(){
   }
   mvrBusy=false; renderMvr();
 }
+function mvrDetailHtml(r,dsrName,timeTxt){
+  const values={};
+  Object.entries(r.brands||{}).forEach(([k,v])=>{ const b=canonBrand(k); if(b) values[b]=v===true; });
+  const keys=Object.keys(values);
+  return '<div class="mvrdetail"><div class="meta"><b>DSR:</b> '+esc(dsrName)
+    +' &nbsp; <b>Time:</b> '+esc(timeTxt(r.created_at)||"—")
+    +'<br><b>Town:</b> '+esc(titleTown(r.town||"")||"—")
+    +' &nbsp; <b>Route:</b> '+esc(r.pjp||"—")
+    +' &nbsp; <b>Shop Code:</b> '+esc(r.shop_code||"—")+'</div>'
+    +(keys.length?mvrBrandGroups(keys).map(g=>'<div class="mvrcat">'+esc(g.name)+'</div>'
+      +g.brands.map(b=>'<div class="mvrbrandrow"><span>'+esc(b)+'</span><span class="'
+        +(values[b]?"mvryes":"mvrno")+'">'+(values[b]?"✓ Yes":"✗ No")+'</span></div>').join("")
+      ).join(""):'<p class="small">No brand detail saved.</p>')
+    +'</div>';
+}
 function renderMvrView(el){
   const day=$("daySel").value||toISODate(new Date());
   const dir=dsrDirectory(DATA);
@@ -2283,13 +2307,19 @@ function renderMvrView(el){
   if(!rows.length)
     html+='<p class="small">No MVR visits for this date and selection yet.</p>';
   else
-    html+='<div class="loclist">'+rows.map(r=>
-      '<div class="locrow"><span class="locname"><b>'+esc(r.shop_name||r.shop_code)
-      +"</b><span>"+esc(nameByCode[r.dsr_code]||r.dsr_code)+" · "
-      +esc(titleTown(r.town||""))+" · "+esc(r.pjp||"")+"</span>"
-      +mvrBrandSummary(r.brands)
-      +'</span><span class="locwhen">'+esc(timeTxt(r.created_at))+"</span></div>"
-    ).join("")+"</div>";
+    html+='<div class="loclist">'+rows.map(r=>{
+      const key=r.dsr_code+"|"+r.shop_code+"|"+r.visit_date;
+      const open=mvrExpanded.has(key);
+      const vals=Object.values(r.brands||{});
+      const avail=vals.filter(v=>v===true).length;
+      return '<button type="button" class="locrow mvrcollapsed" data-mvr-expand="'+esc(key)
+        +'" aria-expanded="'+open+'"><span class="locname"><b>'+esc(r.shop_name||r.shop_code)
+        +"</b><span>"+esc(nameByCode[r.dsr_code]||r.dsr_code)+" · "
+        +esc(titleTown(r.town||""))+" · "+esc(timeTxt(r.created_at))+"</span></span>"
+        +'<span class="mvrcountavail">'+avail+" / "+vals.length+' available</span>'
+        +'<span class="mvrexpand">'+(open?"▾":"▸")+"</span></button>"
+        +(open?mvrDetailHtml(r,nameByCode[r.dsr_code]||r.dsr_code,timeTxt):"");
+    }).join("")+"</div>";
   el.innerHTML=html;
   const search=$("mvrAdminSearch");
   search.addEventListener("input",()=>{
@@ -2297,6 +2327,12 @@ function renderMvrView(el){
     const s2=$("mvrAdminSearch"); s2.focus();
     s2.setSelectionRange(s2.value.length,s2.value.length);
   });
+  el.querySelectorAll("[data-mvr-expand]").forEach(btn=>
+    btn.addEventListener("click",()=>{
+      const k=btn.dataset.mvrExpand;
+      if(mvrExpanded.has(k)) mvrExpanded.delete(k); else mvrExpanded.add(k);
+      renderMvr();
+    }));
 }
 
 /* ================= REPORT BOTTOM BAR (tab-lock) =================
@@ -2427,11 +2463,11 @@ async function refreshLiveLocations(fit){
   if(error){ note.textContent="Live location table not ready yet — run supabase/locations.sql in Supabase. ("+error.message+")"; return; }
   /* DSR only: drop any admin/TSM rows (username-keyed) if present. */
   const dsrCodes=new Set(USER_DIRECTORY.filter(u=>u.role==="dsr").map(u=>u.code));
-  liveRows=(data||[]).filter(r=>isFinite(r.lat)&&isFinite(r.lng)&&dsrCodes.has(r.dsr_code));
+  liveRows=(data||[]).filter(r=>isFinite(r.lat)&&isFinite(r.lng)&&Math.abs(r.lat)<=90&&Math.abs(r.lng)<=180&&dsrCodes.has(r.dsr_code));
   /* Pin = latest ACCURATE point: if the live row is >100m accuracy,
      fall back to the newest history point <=100m for the pin. */
   for(const r of liveRows){
-    r.lowAccuracy=!!(r.accuracy&&r.accuracy>100);
+    r.lowAccuracy=!(r.accuracy!=null&&r.accuracy<=100);
     if(r.lowAccuracy){
       try{
         const {data:hist}=await sb.from("dsr_location_history")
@@ -2537,7 +2573,7 @@ async function startLocationSharing(){
       lng:pos.coords.longitude,accuracy:pos.coords.accuracy||null}); }catch(e){}
     /* Low-accuracy fix (>100m) goes to history only — never move the
        live pin to an inexact point (Naveed jumps, 20 Dec). */
-    if(pos.coords.accuracy&&pos.coords.accuracy>100) return;
+    if(!(pos.coords.accuracy!=null&&pos.coords.accuracy<=100)) return;
     try{ await sb.from("dsr_locations").upsert({
       dsr_code:code,username,display_name:user.name||username,
       lat:pos.coords.latitude,lng:pos.coords.longitude,
@@ -2728,7 +2764,7 @@ function init(){
     const wasDemo=DEMO_MODE; DEMO_MODE=false;
     stopLocationSharing();
     mvrRows=null; mvrLoadedKey=""; mvrOpenShop=null; mvrAnswers={};
-    mvrSearch=""; mvrAdminSearch=""; mvrMsg=""; mvrErr="";
+    mvrSearch=""; mvrAdminSearch=""; mvrMsg=""; mvrErr=""; mvrExpanded=new Set();
     $("liveLocationSection").classList.add("hidden"); currentReport="dashboard";
     if(!wasDemo){ fpSetEnabled(null); pendingProfile=null; }
     updateFpUI(false);
