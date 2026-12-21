@@ -2,5 +2,6 @@
   "versionCode": 8,
   "versionName": "1.7",
   "apk": "Bisconni-Sales.apk.b64",
-  "notes": "New bottom navigation, report cards, loading screen, in-app update"
+  "notes": "New bottom navigation, report cards, loading screen, in-app update",
+  "apkUrl": "Bisconni-Sales.apk"
 }

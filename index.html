@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=20').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=21').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -2854,11 +2854,13 @@ function navKeyFor(key){
 }
 
 /* ================= IN-APP APK UPDATE =================
-   Hosted version.json + base64 APK sit beside this page on GitHub
-   Pages. APK v1.7+ bridge reports its versionCode and installs the
-   downloaded APK; older APKs (no bridge method) are told to take
-   the new app from Admin once — after that updates are in-app.
-   Browser/PWA users get a direct .apk download. */
+   Hosted version.json + APK sit beside this page on GitHub Pages.
+   APK v1.7+ bridge reports its versionCode and installs directly.
+   Older APKs (v1.4-v1.6, no install bridge) download the real
+   hosted .apk file: the WebView DownloadListener hands it to
+   Android DownloadManager (Downloads folder + notification), and
+   the DSR taps the notification to install — no Admin sharing.
+   Browser/PWA users get the same direct .apk download. */
 let appUpdateInfo=null;
 function currentAppVersionCode(){
   try{
@@ -2902,13 +2904,22 @@ async function downloadAppUpdate(){
   if(cur!==null&&Number(info.versionCode)<=cur){
     if(status) status.textContent="App up to date hai (v"+info.versionName+")."; return;
   }
-  if(window.AndroidBridge&&!AndroidBridge.installApk){
-    if(status) status.textContent="Ye purani app hai — nayi app v"+info.versionName
-      +" Admin se lein. Uske baad updates app ke andar se hongi.";
-    showReport("more"); return;
-  }
   try{
     if(status) status.textContent="Update download ho raha hai…";
+    if(!(window.AndroidBridge&&AndroidBridge.installApk)){
+      /* v1.4-v1.6 WebView / browser: real .apk file download.
+         In the old APK this fires the native DownloadListener ->
+         DownloadManager -> Downloads + completion notification. */
+      const apkUrl=new URL(info.apkUrl||"Bisconni-Sales.apk",location.href);
+      apkUrl.searchParams.set("t",Date.now());
+      const a=document.createElement("a");
+      a.href=apkUrl.href; a.download="Bisconni-Sales.apk";
+      document.body.appendChild(a); a.click(); a.remove();
+      if(status) status.textContent="Update download ho raha hai — download "
+        +"mukammal ho to upar notification par tap karke Install karen. "
+        +"Notification na aaye to Downloads folder se Bisconni-Sales.apk kholen.";
+      return;
+    }
     const r=await fetch(info.apk+"?t="+Date.now(),{cache:"no-store"});
     if(!r.ok) throw new Error("APK file not found");
     const b64=(await r.text()).replace(/\s+/g,"");
