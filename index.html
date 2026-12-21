@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=19').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=20').catch(function(){});});}</script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -223,6 +223,61 @@
   .besthero-photo{flex:0 1 280px;border-left:5px solid #d4af37;min-width:0;background:#3d0000;display:flex;align-items:center;justify-content:center}
   .besthero-photo img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 18%}
   @media (max-width:430px){.besthero-main{min-height:340px}.besthero-photo{flex-basis:46%}.besthero-heading div:first-child{font-size:22px}.besthero-heading .besthero-fmo{font-size:17px}.besthero-heading .besthero-trader{font-size:14px}.besthero-name{font-size:27px}.besthero-title{font-size:14px}.besthero-info{padding:14px 12px}}
+
+  /* ===== Professional UI (owner 22 Dec): Style A floating pill nav,
+     big icon report cards, loading skeleton ===== */
+  #reportBar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));
+    max-width:640px;margin:0 auto;padding:6px;gap:4px;overflow:visible;
+    background:rgba(255,255,255,.98);border:1px solid #ead9c8;border-radius:999px;
+    box-shadow:0 14px 36px rgba(60,0,0,.38)}
+  #reportBar .navtab{flex:1 1 0;min-width:0;min-height:58px;padding:7px 2px 6px;
+    border-radius:999px;background:transparent;color:#7a6a5f;border:none;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-size:12.5px;font-weight:600;line-height:1;transition:background .18s ease,color .18s ease}
+  #reportBar .navtab svg{width:24px;height:24px;fill:none;stroke:currentColor;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #reportBar .navtab.active{background:#800000;color:#fff;box-shadow:0 6px 16px rgba(128,0,0,.35)}
+  #reportBar .navtab:focus-visible{outline:3px solid #d9a441;outline-offset:2px}
+  body.has-reportbar{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  .reportcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0 4px}
+  @media(min-width:760px){.reportcards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .reportcard{background:#fff;color:#222;text-align:left;border:1px solid #ead9c8;
+    border-radius:18px;padding:16px 14px 14px;min-height:132px;display:flex;
+    flex-direction:column;align-items:flex-start;gap:5px;
+    box-shadow:0 4px 14px rgba(60,0,0,.14);transition:transform .15s ease,box-shadow .15s ease}
+  .reportcard:active{transform:scale(.98)}
+  .reportcard:focus-visible{outline:3px solid #d9a441;outline-offset:2px}
+  .reportcard .ric{width:52px;height:52px;border-radius:50%;display:flex;
+    align-items:center;justify-content:center;color:#fff;margin-bottom:4px}
+  .reportcard .ric svg{width:27px;height:27px;fill:none;stroke:currentColor;
+    stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .reportcard .rt{font-size:17px;font-weight:800;line-height:1.15;color:#2b2118}
+  .reportcard .rd{font-size:13px;font-weight:500;line-height:1.25;color:#7a6a5f}
+  #skeleton{display:none;padding:6px 0}
+  body.loading #skeleton{display:block}
+  body.loading #dashView>*:not(#skeleton):not(#reportBar){display:none!important}
+  .sk{background:linear-gradient(100deg,rgba(255,255,255,.55) 40%,rgba(255,255,255,.95) 50%,rgba(255,255,255,.55) 60%);
+    background-size:200% 100%;animation:skshimmer 1.2s linear infinite;border-radius:16px}
+  @keyframes skshimmer{from{background-position:180% 0}to{background-position:-20% 0}}
+  .sk-bar{height:52px;border-radius:999px;margin:10px 0}
+  .sk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+  .sk-card{height:112px}
+  .sk-big{height:190px;margin:12px 0}
+  .sk-line{height:16px;margin:10px 0;border-radius:999px}
+  @media(prefers-reduced-motion:reduce){.sk{animation:none}
+    #reportBar .navtab,.reportcard{transition:none}}
+
+  #updateBanner{display:none;background:#fff8e6;color:#5c4300;border:1px solid #d9a441;
+    border-radius:16px;padding:12px 14px;margin:10px 0;align-items:center;gap:10px;
+    box-shadow:0 4px 14px rgba(60,0,0,.14)}
+  #updateBanner.show{display:flex}
+  #updateBanner .ut{flex:1;font-size:14.5px;font-weight:700;line-height:1.3}
+  #updateBanner button,#updateBtn{background:#800000;color:#fff;border-radius:999px;
+    padding:11px 18px;font-size:14.5px;white-space:nowrap}
+  .updatebox{background:#fff;color:#222;border:1px solid #ead9c8;border-radius:18px;
+    padding:16px 14px;margin:10px 0 14px;box-shadow:0 4px 14px rgba(60,0,0,.14)}
+  .updatebox .ut{font-size:17px;font-weight:800;color:#2b2118}
+  .updatebox .ud{font-size:13.5px;color:#7a6a5f;margin:4px 0 12px;line-height:1.35}
 </style>
 </head>
 <body>
@@ -272,24 +327,12 @@
 
   <!-- DASHBOARD -->
   <section id="dashView" class="hidden">
-    <nav id="reportBar" aria-label="Reports">
-      <button type="button" class="chip active" data-report="dashboard" aria-current="true">Dashboard</button>
-      <button type="button" class="chip" data-report="mvr">MVR</button>
-      <button type="button" class="chip" data-report="bestDsr">Best DSR</button>
-      <button type="button" class="chip" data-report="tsm" data-detail-chip>TSM-wise</button>
-      <button type="button" class="chip" data-report="distributor" data-detail-chip>Town-wise</button>
-      <button type="button" class="chip" data-report="dsr" data-detail-chip>DSR-wise</button>
-      <button type="button" class="chip" data-report="brand">Brand-wise</button>
-      <button type="button" class="chip" data-report="zero">Zero Purchase</button>
-      <button type="button" class="chip" data-report="incentive">Incentive</button>
-      <button type="button" class="chip" data-report="brandZero">Brand Zero</button>
-      <button type="button" class="chip hidden" data-report="liveLocation" data-admin-chip>Live Location</button>
-      <button type="button" class="chip" data-report="endStock">End Stock</button>
-      <button type="button" class="chip hidden" data-report="route" data-route-chip>Route</button>
-      <button type="button" class="chip" data-report="dailyTarget">Daily Target</button>
-      <button type="button" class="chip" data-report="topZero">Top Zero</button>
-      <button type="button" class="chip" data-report="visitTime" data-visit-chip>Visit Time</button>
-      <button type="button" class="chip" data-report="stockAlert">Stock Alert</button>
+    <nav id="reportBar" aria-label="Main">
+      <button type="button" class="navtab active" data-nav="home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg><span>Home</span></button>
+      <button type="button" class="navtab" data-nav="mvr"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0"/><path d="m9 14 2 2 4-4"/></svg><span>MVR</span></button>
+      <button type="button" class="navtab" data-nav="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-8"/><path d="M21 20H3"/></svg><span>Reports</span></button>
+      <button type="button" class="navtab" data-nav="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>Location</span></button>
+      <button type="button" class="navtab" data-nav="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="1.4"/><circle cx="12" cy="5" r="1.4"/><circle cx="19" cy="5" r="1.4"/><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/><circle cx="5" cy="19" r="1.4"/><circle cx="12" cy="19" r="1.4"/><circle cx="19" cy="19" r="1.4"/></svg><span>More</span></button>
     </nav>
 
     <details id="adminPanel" class="panel hidden">
@@ -312,10 +355,40 @@
     </div>
 
     <p class="small hidden" id="locHoursNote" style="margin:8px 2px"></p>
+    <div id="skeleton" aria-hidden="true">
+      <div class="sk sk-bar"></div>
+      <div class="sk-grid"><div class="sk sk-card"></div><div class="sk sk-card"></div>
+      <div class="sk sk-card"></div><div class="sk sk-card"></div></div>
+      <div class="sk sk-big"></div>
+      <div class="sk sk-line" style="width:72%"></div>
+      <div class="sk sk-line" style="width:48%"></div>
+    </div>
+
     <div id="dashPane">
+    <div id="updateBanner" role="status">
+      <div class="ut" id="updateBannerText">Nayi app update available hai.</div>
+      <button type="button" id="updateBannerBtn">Update</button>
+    </div>
     <h2 id="dashTitle">Dashboard</h2>
     <div id="cards"></div>
+    <h2>Reports</h2>
+    <div id="homeCards" class="reportcards"></div>
     </div>
+
+    <section id="reportsPane" class="hidden">
+      <h2>Reports</h2>
+      <div id="reportsCards" class="reportcards"></div>
+    </section>
+    <section id="morePane" class="hidden">
+      <h2>More</h2>
+      <div class="updatebox">
+        <div class="ut">App Update</div>
+        <div class="ud" id="updateStatus">Update check karne ke liye button dabayen.</div>
+        <button type="button" id="updateBtn">Check for Update</button>
+      </div>
+      <h2>More Reports</h2>
+      <div id="moreCards" class="reportcards"></div>
+    </section>
 
     <div id="detailSection"></div>
 
@@ -2704,7 +2777,8 @@ const REPORT_PANES={dashboard:"dashPane",brand:"brandPane",zero:"zeroSection",
   liveLocation:"liveLocationSection",endStock:"endStockSection",
   route:"routeSection",dailyTarget:"dailyTargetSection",
   topZero:"topZeroSection",visitTime:"visitTimeSection",
-  stockAlert:"stockAlertSection",mvr:"mvrSection",bestDsr:"bestDsrSection"};
+  stockAlert:"stockAlertSection",mvr:"mvrSection",bestDsr:"bestDsrSection",
+  reports:"reportsPane",more:"morePane"};
 const DETAIL_PANES={tsm:"tsmDetail",distributor:"distributorDetail",dsr:"dsrDetail"};
 let currentReport="dashboard";
 function reportAllowed(key){
@@ -2713,18 +2787,165 @@ function reportAllowed(key){
   if(key==="liveLocation"&&!(user.admin&&!DEMO_MODE)) return false;
   if(key==="route"&&!(DEMO_MODE||(user.admin&&!DEMO_MODE))) return false;
   if(key==="visitTime"&&user.role==="dsr"&&!DEMO_MODE) return false;
-  return key==="dashboard"||!!REPORT_PANES[key]||!!DETAIL_PANES[key];
+  return key==="dashboard"||key==="reports"||key==="more"||!!REPORT_PANES[key]||!!DETAIL_PANES[key];
 }
+
+const REPORT_ICONS={
+  trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/>',
+  clipboard:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0"/><path d="m9 14 2 2 4-4"/>',
+  pin:'<path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/>',
+  cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h10.4l2-8H6"/><path d="m4 4 16 16"/>',
+  boxes:'<path d="M4 13h7v7H4zM13 13h7v7h-7zM8.5 4h7v7h-7z"/>',
+  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>',
+  building:'<path d="M4 21V8h7v13M11 21V3h9v18M3 21h18"/><path d="M7 11h1M7 15h1M15 7h1M15 11h1M15 15h1"/>',
+  users:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 5.4a3.2 3.2 0 0 1 0 5.9M17.8 15.4c1.5.8 2.4 2.3 2.7 4.6"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',
+  tag:'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
+  gift:'<rect x="4" y="10" width="16" height="10"/><path d="M12 10v10M4 14h16M12 10a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 10a3 3 0 1 0-3-3c0 2 3 3 3 3z"/>',
+  route:'<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M6 16.6V12a3 3 0 0 1 3-3h6a3 3 0 0 0 3-3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'};
+/* group: main = Reports tab, more = More tab; home = also on dashboard.
+   Every existing report stays reachable; reportAllowed() role rules
+   decide which cards each login sees (same rules as old chips). */
+const REPORT_CARDS=[
+  {key:"bestDsr",label:"Best DSR",desc:"Ranking + hero",icon:"trophy",color:"#c9930a",group:"main",home:true},
+  {key:"mvr",label:"MVR",desc:"Shop visits + photo",icon:"clipboard",color:"#800000",group:"main",home:true},
+  {key:"liveLocation",label:"Live Location",desc:"9 AM - 6 PM",icon:"pin",color:"#177245",group:"main",home:true},
+  {key:"zero",label:"Zero Purchase",desc:"Today / MTD",icon:"cart",color:"#b00020",group:"main",home:true},
+  {key:"endStock",label:"End Stock",desc:"Brand-wise stock",icon:"boxes",color:"#5b5bd6",group:"main",home:true},
+  {key:"stockAlert",label:"Stock Alert",desc:"Low stock warning",icon:"bell",color:"#d97c06",group:"main",home:true},
+  {key:"dailyTarget",label:"Daily Target",desc:"Aaj ka target",icon:"target",color:"#800000",group:"main",home:true},
+  {key:"distributor",label:"Town-wise",desc:"15 towns",icon:"building",color:"#177245",group:"main",home:true},
+  {key:"tsm",label:"TSM-wise",desc:"Team performance",icon:"users",color:"#5b5bd6",group:"main"},
+  {key:"dsr",label:"DSR-wise",desc:"DSR performance",icon:"users",color:"#177245",group:"main"},
+  {key:"brand",label:"Brand-wise",desc:"Target vs Ach",icon:"tag",color:"#c9930a",group:"main"},
+  {key:"incentive",label:"Incentive",desc:"Slab earning",icon:"gift",color:"#c9930a",group:"more"},
+  {key:"brandZero",label:"Brand Zero",desc:"Brand zero shops",icon:"cart",color:"#b00020",group:"more"},
+  {key:"topZero",label:"Top Zero",desc:"Top zero shops",icon:"chart",color:"#800000",group:"more"},
+  {key:"visitTime",label:"Visit Time",desc:"Field time",icon:"clock",color:"#5b5bd6",group:"more"},
+  {key:"route",label:"Route History",desc:"DSR route map",icon:"route",color:"#177245",group:"more"}];
+function reportCardHTML(c){
+  return '<button type="button" class="reportcard" data-card-report="'+c.key+'">'
+    +'<span class="ric" style="background:'+c.color+'"><svg viewBox="0 0 24 24" aria-hidden="true">'
+    +REPORT_ICONS[c.icon]+'</svg></span><span class="rt">'+esc(c.label)+'</span>'
+    +'<span class="rd">'+esc(c.desc)+'</span></button>';
+}
+function renderReportCards(){
+  const allowed=REPORT_CARDS.filter(c=>reportAllowed(c.key));
+  const fill=(id,list)=>{ const el=$(id); if(!el) return;
+    el.innerHTML=list.map(reportCardHTML).join("");
+    el.querySelectorAll("[data-card-report]").forEach(b=>
+      b.addEventListener("click",()=>showReport(b.dataset.cardReport))); };
+  fill("homeCards",allowed.filter(c=>c.home));
+  fill("reportsCards",allowed.filter(c=>c.group==="main"));
+  fill("moreCards",allowed.filter(c=>c.group==="more"));
+}
+function navKeyFor(key){
+  if(key==="dashboard") return "home";
+  if(key==="mvr") return "mvr";
+  if(key==="reports") return "reports";
+  if(key==="more") return "more";
+  if(key==="liveLocation") return "location";
+  const isAdmin=!!(user&&user.admin&&!DEMO_MODE);
+  if(key==="bestDsr"&&!isAdmin) return "location";
+  const card=REPORT_CARDS.find(c=>c.key===key);
+  return card&&card.group==="more"?"more":"reports";
+}
+
+/* ================= IN-APP APK UPDATE =================
+   Hosted version.json + base64 APK sit beside this page on GitHub
+   Pages. APK v1.7+ bridge reports its versionCode and installs the
+   downloaded APK; older APKs (no bridge method) are told to take
+   the new app from Admin once — after that updates are in-app.
+   Browser/PWA users get a direct .apk download. */
+let appUpdateInfo=null;
+function currentAppVersionCode(){
+  try{
+    if(window.AndroidBridge&&AndroidBridge.getVersionCode)
+      return Number(AndroidBridge.getVersionCode())||0;
+    if(window.AndroidBridge) return 7; /* v1.6 or older: no update bridge */
+  }catch(e){}
+  return null; /* browser/PWA */
+}
+async function checkAppUpdate(manual){
+  const status=$("updateStatus");
+  try{
+    const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok) throw new Error("version file not found");
+    const info=await r.json();
+    appUpdateInfo=info;
+    const cur=currentAppVersionCode();
+    const newer=cur!==null&&Number(info.versionCode)>cur;
+    const banner=$("updateBanner");
+    if(banner) banner.classList.toggle("show",!!newer);
+    if(newer) $("updateBannerText").textContent=
+      "Nayi app update available hai — v"+info.versionName+". Update dabayen.";
+    if(status) status.textContent=newer
+      ? "Update available: v"+info.versionName+(info.notes?" — "+info.notes:"")
+      : cur===null
+        ? "Latest app v"+info.versionName+" download kar sakte hain."
+        : "App up to date hai (v"+info.versionName+").";
+    const btn=$("updateBtn");
+    if(btn) btn.textContent=(newer||cur===null)?"Download Update v"+info.versionName:"Check for Update";
+    return info;
+  }catch(e){
+    if(manual&&status) status.textContent="Update check nahi hua — internet check karen.";
+    return null;
+  }
+}
+async function downloadAppUpdate(){
+  const status=$("updateStatus");
+  const info=appUpdateInfo||await checkAppUpdate(true);
+  if(!info) return;
+  const cur=currentAppVersionCode();
+  if(cur!==null&&Number(info.versionCode)<=cur){
+    if(status) status.textContent="App up to date hai (v"+info.versionName+")."; return;
+  }
+  if(window.AndroidBridge&&!AndroidBridge.installApk){
+    if(status) status.textContent="Ye purani app hai — nayi app v"+info.versionName
+      +" Admin se lein. Uske baad updates app ke andar se hongi.";
+    showReport("more"); return;
+  }
+  try{
+    if(status) status.textContent="Update download ho raha hai…";
+    const r=await fetch(info.apk+"?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok) throw new Error("APK file not found");
+    const b64=(await r.text()).replace(/\s+/g,"");
+    if(window.AndroidBridge&&AndroidBridge.installApk){
+      const ok=AndroidBridge.installApk(b64);
+      if(status) status.textContent=ok
+        ? "Install screen khul gayi hai — Install dabayen."
+        : "Phone Settings mein is app ko install permission dein, phir dobara Update dabayen.";
+      return;
+    }
+    const bin=atob(b64), bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([bytes],
+      {type:"application/vnd.android.package-archive"}));
+    const a=document.createElement("a");
+    a.href=url; a.download="Bisconni-Sales.apk"; document.body.appendChild(a);
+    a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
+    if(status) status.textContent="APK download ho gaya — file khol kar Install karen.";
+  }catch(e){
+    if(status) status.textContent="Update download nahi hua: "+e.message;
+  }
+}
+function showSkeleton(){ document.body.classList.add("loading"); }
+function hideSkeleton(){ document.body.classList.remove("loading"); }
 function setActiveChip(key){
-  document.querySelectorAll("#reportBar .chip").forEach(c=>{
-    const on=c.dataset.report===key;
+  const nav=navKeyFor(key);
+  const ub=$("updateBtn"); if(ub) ub.addEventListener("click",async()=>{
+    const info=await checkAppUpdate(true);
+    const cur=currentAppVersionCode();
+    if(info&&(cur===null||Number(info.versionCode)>cur)) downloadAppUpdate();
+  });
+  const ubb=$("updateBannerBtn"); if(ubb) ubb.addEventListener("click",downloadAppUpdate);
+  document.querySelectorAll("#reportBar .navtab").forEach(c=>{
+    const on=c.dataset.nav===nav;
     c.classList.toggle("active",on);
     if(on) c.setAttribute("aria-current","true"); else c.removeAttribute("aria-current");
   });
-  const chip=document.querySelector('#reportBar .chip[data-report="'+key+'"]');
-  const bar=$("reportBar");
-  if(chip&&bar&&!chip.classList.contains("hidden"))
-    bar.scrollTo({left:chip.offsetLeft-(bar.clientWidth-chip.offsetWidth)/2});
 }
 function applyReportTab(){
   if(!reportAllowed(currentReport)) currentReport="dashboard";
@@ -2756,17 +2977,16 @@ function showReport(key){
   window.scrollTo({top:0,behavior:"auto"});
 }
 function updateReportBar(){
-  const isDsr=!!(user&&user.role==="dsr");
   const isAdmin=!!(user&&user.admin&&!DEMO_MODE);
-  document.querySelectorAll("#reportBar [data-detail-chip]")
-    .forEach(c=>c.classList.toggle("hidden",isDsr));
-  document.querySelectorAll("#reportBar [data-admin-chip]")
-    .forEach(c=>c.classList.toggle("hidden",!isAdmin));
-  document.querySelectorAll("#reportBar [data-route-chip]")
-    .forEach(c=>c.classList.toggle("hidden",!(isAdmin||DEMO_MODE)));
-  document.querySelectorAll("#reportBar [data-visit-chip]")
-    .forEach(c=>c.classList.toggle("hidden",isDsr&&!DEMO_MODE));
+  /* Location tab is admin-only; other logins get Best DSR there
+     (same role rule as before — Live Location never shown). */
+  const locTab=document.querySelector('#reportBar .navtab[data-nav="location"]');
+  if(locTab){
+    locTab.querySelector("span").textContent=isAdmin?"Location":"Best";
+    locTab.setAttribute("aria-label",isAdmin?"Live Location":"Best DSR");
+  }
   if(!isAdmin) stopLiveLocation();
+  renderReportCards();
   document.body.classList.add("has-reportbar");
   currentReport="dashboard";
   applyReportTab();
@@ -3131,7 +3351,12 @@ function showLogin(){ document.body.classList.add("login-mode"); $("loginView").
 async function enterDashboard(profile){
   if(!(await enforceDeviceLock(profile))) return;
   user=profileToUser(profile);
-  await fetchMyData();
+  document.body.classList.remove("login-mode");
+  $("loginView").classList.add("hidden");
+  $("dashView").classList.remove("hidden");
+  $("logoutBtn").classList.remove("hidden");
+  updateReportBar(); showSkeleton(); hideSplash();
+  try{ await fetchMyData(); } finally { hideSkeleton(); }
   $("loginErr").textContent="";
   document.body.classList.remove("login-mode");
   $("loginView").classList.add("hidden");
@@ -3142,6 +3367,7 @@ async function enterDashboard(profile){
   $("townBox").classList.toggle("hidden",user.role==="dsr");
   $("dsrBox").classList.toggle("hidden",user.role==="dsr");
   buildUploads(); refreshSelectors(false); render(); updateReportBar();
+  checkAppUpdate(false);
   if(user.admin) loadDeviceLockAdmin();
   startLocationSharing();
   hideSplash();
@@ -3162,7 +3388,8 @@ async function enterDemo(){
   $("townBox").classList.remove("hidden");
   $("dsrBox").classList.remove("hidden");
   refreshSelectors(false); render(); updateReportBar();
-  hideSplash();
+  showSkeleton(); hideSplash();
+  setTimeout(hideSkeleton,450);
 }
 async function currentProfile(){
   const {data:{session}}=await sb.auth.getSession();
@@ -3264,20 +3491,26 @@ function init(){
     user=null; DATA={dump:[],universe:[],target:[],penetration:[],kpi:[],fieldtime:[]};
     LAST_MONTH_SKU_BILL={dsr:{},tsm:{},area:{}}; DATA_NOTE="";
     $("dashView").classList.add("hidden");
-    document.body.classList.remove("has-reportbar"); showLogin();
+    document.body.classList.remove("has-reportbar"); hideSkeleton(); showLogin();
     $("logoutBtn").classList.add("hidden");
     $("headSub").textContent="Sign in with your user name and password"; });
   $("clearBtn").addEventListener("click",async()=>{
+    showSkeleton();
     try{ await fetchMyData(); buildUploads(); render();
       $("uploadMsg").className="msg ok"; $("uploadMsg").textContent="Reloaded from server.";
     }catch(e){ $("uploadMsg").className="msg err"; $("uploadMsg").textContent=e.message; }
+    hideSkeleton();
   });
   $("zeroModeToday").addEventListener("click",()=>{ zeroMode="Today"; render(); });
   $("zeroModeMtd").addEventListener("click",()=>{ zeroMode="MTD"; render(); });
   $("zeroDownloadBtn").addEventListener("click",()=>{
     if(lastZeroPicture) downloadZeroPictures(lastZeroPicture); });
-  document.querySelectorAll("#reportBar .chip").forEach(c=>
-    c.addEventListener("click",()=>showReport(c.dataset.report)));
+  document.querySelectorAll("#reportBar .navtab").forEach(c=>
+    c.addEventListener("click",()=>{
+      const nav=c.dataset.nav;
+      const isAdmin=!!(user&&user.admin&&!DEMO_MODE);
+      showReport(nav==="home"?"dashboard":nav==="location"?(isAdmin?"liveLocation":"bestDsr"):nav);
+    }));
   /* Selecting a TSM resets Town to All Towns (his towns stay in the
      list); selecting a town syncs TSM to that town's owner. Either
      way the DSR selector resets and narrows to the new pool. */
