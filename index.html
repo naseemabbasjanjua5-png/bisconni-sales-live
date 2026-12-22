@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=34').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=35').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -354,7 +354,7 @@
       <div class="msg" id="uploadMsg"></div>
       <button id="clearBtn">Reload data from server</button>
       <h3>App Users — Who Is Using the App</h3>
-      <p class="small">One DSR, one device. Reset karne se DSR agle phone se login kar sakega (wo phone register ho jayega).</p>
+      <p class="small">One user, one device — Admin, TSM aur DSR sab locked. Reset karne se user agle phone se login kar sakega (wo phone register ho jayega).</p>
       <div id="deviceLockBox"><p class="small">Loading…</p></div>
       <button id="deviceLockRefresh" type="button">Refresh app users</button>
     </details>
@@ -3259,8 +3259,8 @@ function stopLocationSharing(){
   stopLiveLocation();
 }
 
-/* ---- One DSR, one device lock ----
-   DSR + Admin locked; TSM exempt. Owner recovery: SQL delete admin row (see device_lock.sql).
+/* ---- One user, one device lock ----
+   Admin + TSM + DSR locked. Owner recovery: SQL delete admin row (see device_lock.sql).
    APK: Android ID via bridge. Web/PWA: persistent browser device id.
    Only SHA-256 hash is sent/stored. If registry SQL not run yet,
    fail OPEN (no lockout) and admin panel shows setup pending. */
@@ -3283,7 +3283,7 @@ function rawDeviceId(){
 }
 async function deviceHash(){ const d=rawDeviceId(); return {hash:await sha256Hex("bisconni:"+d.id),platform:d.platform}; }
 async function enforceDeviceLock(profile){
-  if(!profile||profile.role==="tsm") return true; // TSM exempt; DSR+Admin locked
+  if(!profile) return true; // Admin+TSM+DSR locked
   const {hash,platform}=await deviceHash();
   const {data,error}=await sb.rpc("claim_dsr_device",
     {p_device_hash:hash,p_platform:platform,p_label:navigator.userAgent.slice(0,120)});
@@ -3320,8 +3320,8 @@ async function loadDeviceLockAdmin(){
   const fmtT=v=>v?new Date(v).toLocaleString("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
   const users=prof.data||[];
   const reg=users.filter(p=>devices[p.user_id]).length;
-  const lockedN=users.filter(p=>p.role!=='tsm'&&devices[p.user_id]).length;
-  const unlockedN=users.filter(p=>p.role!=='tsm'&&!devices[p.user_id]).length;
+  const lockedN=users.filter(p=>devices[p.user_id]).length;
+  const unlockedN=users.filter(p=>!devices[p.user_id]).length;
   let h='<p><b>App Users ('+users.length+') · 🔒 Locked '+lockedN+' · 🔓 Unlocked '+unlockedN+' · Reset requests '+(req.data||[]).length+'</b></p>';
   h+='<p class="small">User par tap karein — full detail khul jayegi.</p>';
   h+='<div class="tblwrap nofreeze"><table><thead><tr><th>User</th><th>Action</th></tr></thead><tbody>';
@@ -3329,15 +3329,12 @@ async function loadDeviceLockAdmin(){
     const d=devices[p.user_id],r=reqs[p.user_id],a=acts[p.user_id];
     const last=[a&&a.last_seen,d&&d.last_seen,p.dsr_code&&locBy[p.dsr_code],p.dsr_code&&mvrBy[p.dsr_code]].filter(Boolean).sort().pop();
     const first=(a&&a.first_seen)||(d&&d.first_seen);
-    const isTsm=p.role==='tsm';
-    const locked=!isTsm&&!!d;
-    const status=isTsm?'TSM exempt':locked?(r?'Locked · Reset requested':'Locked'):'Unlocked';
+    const locked=!!d;
+    const status=locked?(r?'Locked · Reset requested':'Locked'):'Unlocked';
     const device=d?((d.platform||'')+' · '+(d.device_label||'')):a?((a.platform||'')+' · '+(a.device_label||'')):'—';
-    const badge=isTsm?'<span style="display:inline-block;background:#eee;color:#555;border-radius:999px;padding:5px 10px;font-weight:700">TSM exempt</span>'
-      :locked?'<span style="display:inline-block;background:#800000;color:#fff;border-radius:999px;padding:5px 10px;font-weight:700">🔒 Locked</span>'
+    const badge=locked?'<span style="display:inline-block;background:#800000;color:#fff;border-radius:999px;padding:5px 10px;font-weight:700">🔒 Locked</span>'
       :'<span style="display:inline-block;background:#1c7c3c;color:#fff;border-radius:999px;padding:5px 10px;font-weight:700">🔓 Unlocked</span>';
-    const action=isTsm?badge
-      :locked?badge+'<br><button type="button" data-unlock-device="'+esc(p.user_id)+'" data-unlock-name="'+esc(p.display_name||p.username)+'" style="margin-top:6px;background:#fff;color:#800000;border:2px solid #800000;border-radius:8px;padding:7px 10px;font-weight:700">Unlock</button>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'" style="margin-top:6px;border-radius:8px;padding:7px 10px">Reject</button>':'')
+    const action=locked?badge+'<br><button type="button" data-unlock-device="'+esc(p.user_id)+'" data-unlock-name="'+esc(p.display_name||p.username)+'" style="margin-top:6px;background:#fff;color:#800000;border:2px solid #800000;border-radius:8px;padding:7px 10px;font-weight:700">Unlock</button>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'" style="margin-top:6px;border-radius:8px;padding:7px 10px">Reject</button>':'')
       :badge+'<br><span class="small" style="color:#555">Next login par lock ho jayega</span>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'" style="margin-top:6px;border-radius:8px;padding:7px 10px">Reject</button>':'');
     const det=(k,v)=>'<div style="display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px solid #f0dede"><span style="color:#800000;font-weight:700">'+k+'</span><span style="text-align:right;overflow-wrap:anywhere">'+v+'</span></div>';
     h+='<tr data-user-row="'+esc(p.user_id)+'" style="cursor:pointer"><td><b>'+esc(p.display_name||p.username)+'</b><br>@'+esc(p.username)+' <span style="color:#800000" data-expand-arrow>▸</span></td><td>'+action+'</td></tr>'
