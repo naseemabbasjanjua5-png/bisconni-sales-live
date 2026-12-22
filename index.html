@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=29').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=30').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -3299,21 +3299,23 @@ async function loadDeviceLockAdmin(){
     const status=r?'Reset requested':d?'Registered':p.role==='tsm'?'TSM exempt / not registered':'Not registered';
     const device=d?((d.platform||'')+' · '+(d.device_label||'')):a?((a.platform||'')+' · '+(a.device_label||'')):'—';
     h+='<tr><td><b>'+esc(p.display_name||p.username)+'</b><br>@'+esc(p.username)+'</td><td>'+esc(p.role)+'</td><td>'+esc(p.dsr_code||'')+(p.tsm?'<br>'+esc(p.tsm):'')+'</td><td>'+esc(status)+(a?'<br>Logins: '+esc(a.login_count):'')+'</td><td style="max-width:220px;overflow-wrap:anywhere">'+esc(device)+'</td><td>'+fmtT(first)+'</td><td>'+fmtT(last)+'</td><td>'+(r?fmtT(r.requested_at)+'<br>'+esc(r.platform||''):'—')+'</td><td>'
-      +(r?'<button type="button" data-approve-reset="'+esc(p.user_id)+'">Approve / Reset</button> <button type="button" data-reject-reset="'+esc(p.user_id)+'">Reject</button>':d?'<button type="button" data-reset-device="'+esc(p.user_id)+'">Reset Device</button>':'—')+'</td></tr>';
+      +(p.role==='tsm'?'—':'<button type="button" data-unlock-device="'+esc(p.user_id)+'" data-unlock-name="'+esc(p.display_name||p.username)+'" style="background:#800000;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-weight:700">🔓 Unlock Device</button>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'">Reject</button>':''))+'</td></tr>';
   }
   h+='</tbody></table></div><p class="small">Last activity = latest app login, device claim, live location, or MVR upload available. Auth last-login is not exposed to the app.</p>';
   box.innerHTML=h;
-  box.querySelectorAll("[data-reset-device]").forEach(b=>b.onclick=async()=>{
-    if(!confirm("Is user ka device reset kar dein?"))return;
-    const {error}=await sb.from("dsr_devices").delete().eq("user_id",b.dataset.resetDevice);
-    if(error)alert(error.message);loadDeviceLockAdmin();});
-  box.querySelectorAll("[data-approve-reset]").forEach(b=>b.onclick=async()=>{
-    const uid=b.dataset.approveReset;
-    const e1=(await sb.from("dsr_devices").delete().eq("user_id",uid)).error;
-    const e2=(await sb.from("device_reset_requests").delete().eq("user_id",uid)).error;
-    if(e1||e2)alert((e1||e2).message);loadDeviceLockAdmin();});
+  box.querySelectorAll("[data-unlock-device]").forEach(b=>b.onclick=async()=>{
+    const uid=b.dataset.unlockDevice,name=b.dataset.unlockName||"user";
+    if(!confirm(name+" ka device unlock kar dein? Wo naye phone se login kar sakega."))return;
+    b.disabled=true;b.textContent="Unlocking…";
+    const del=await sb.from("dsr_devices").delete().eq("user_id",uid).select("user_id,username");
+    const reqDel=await sb.from("device_reset_requests").delete().eq("user_id",uid).select("user_id,username");
+    const check=await sb.from("dsr_devices").select("user_id").eq("user_id",uid);
+    if(del.error||reqDel.error||check.error){alert("Unlock failed: "+(del.error||reqDel.error||check.error).message);loadDeviceLockAdmin();return;}
+    if(check.data&&check.data.length){alert("Unlock nahi hua — device record abhi bhi hai. Admin rights/RLS check karein.");loadDeviceLockAdmin();return;}
+    alert(name+" unlock ho gaya ✅ Ab wo naye phone se login kar sakta hai.");
+    loadDeviceLockAdmin();});
   box.querySelectorAll("[data-reject-reset]").forEach(b=>b.onclick=async()=>{
-    const {error}=await sb.from("device_reset_requests").delete().eq("user_id",b.dataset.rejectReset);
+    const {error}=await sb.from("device_reset_requests").delete().eq("user_id",b.dataset.rejectReset).select("user_id");
     if(error)alert(error.message);loadDeviceLockAdmin();});
 }
 
