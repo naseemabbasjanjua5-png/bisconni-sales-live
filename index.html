@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=33').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=34').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -3320,19 +3320,45 @@ async function loadDeviceLockAdmin(){
   const fmtT=v=>v?new Date(v).toLocaleString("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
   const users=prof.data||[];
   const reg=users.filter(p=>devices[p.user_id]).length;
-  let h='<p><b>App Users ('+users.length+') · Registered device '+reg+' · Not registered '+(users.length-reg)+' · Reset requests '+(req.data||[]).length+'</b></p>';
-  h+='<div class="tblwrap nofreeze"><table><thead><tr><th>User</th><th>Role</th><th>Code / TSM</th><th>Status</th><th>Device / Platform</th><th>First Seen</th><th>Last Login / Activity</th><th>Reset Request</th><th>Action</th></tr></thead><tbody>';
+  const lockedN=users.filter(p=>p.role!=='tsm'&&devices[p.user_id]).length;
+  const unlockedN=users.filter(p=>p.role!=='tsm'&&!devices[p.user_id]).length;
+  let h='<p><b>App Users ('+users.length+') · 🔒 Locked '+lockedN+' · 🔓 Unlocked '+unlockedN+' · Reset requests '+(req.data||[]).length+'</b></p>';
+  h+='<p class="small">User par tap karein — full detail khul jayegi.</p>';
+  h+='<div class="tblwrap nofreeze"><table><thead><tr><th>User</th><th>Action</th></tr></thead><tbody>';
   for(const p of users){
     const d=devices[p.user_id],r=reqs[p.user_id],a=acts[p.user_id];
     const last=[a&&a.last_seen,d&&d.last_seen,p.dsr_code&&locBy[p.dsr_code],p.dsr_code&&mvrBy[p.dsr_code]].filter(Boolean).sort().pop();
     const first=(a&&a.first_seen)||(d&&d.first_seen);
-    const status=r?'Reset requested':d?'Registered':p.role==='tsm'?'TSM exempt / not registered':'Not registered';
+    const isTsm=p.role==='tsm';
+    const locked=!isTsm&&!!d;
+    const status=isTsm?'TSM exempt':locked?(r?'Locked · Reset requested':'Locked'):'Unlocked';
     const device=d?((d.platform||'')+' · '+(d.device_label||'')):a?((a.platform||'')+' · '+(a.device_label||'')):'—';
-    h+='<tr><td><b>'+esc(p.display_name||p.username)+'</b><br>@'+esc(p.username)+'</td><td>'+esc(p.role)+'</td><td>'+esc(p.dsr_code||'')+(p.tsm?'<br>'+esc(p.tsm):'')+'</td><td>'+esc(status)+(a?'<br>Logins: '+esc(a.login_count):'')+'</td><td style="max-width:220px;overflow-wrap:anywhere">'+esc(device)+'</td><td>'+fmtT(first)+'</td><td>'+fmtT(last)+'</td><td>'+(r?fmtT(r.requested_at)+'<br>'+esc(r.platform||''):'—')+'</td><td>'
-      +(p.role==='tsm'?'—':'<button type="button" data-unlock-device="'+esc(p.user_id)+'" data-unlock-name="'+esc(p.display_name||p.username)+'" style="background:#800000;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-weight:700">🔓 Unlock Device</button>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'">Reject</button>':''))+'</td></tr>';
+    const badge=isTsm?'<span style="display:inline-block;background:#eee;color:#555;border-radius:999px;padding:5px 10px;font-weight:700">TSM exempt</span>'
+      :locked?'<span style="display:inline-block;background:#800000;color:#fff;border-radius:999px;padding:5px 10px;font-weight:700">🔒 Locked</span>'
+      :'<span style="display:inline-block;background:#1c7c3c;color:#fff;border-radius:999px;padding:5px 10px;font-weight:700">🔓 Unlocked</span>';
+    const action=isTsm?badge
+      :locked?badge+'<br><button type="button" data-unlock-device="'+esc(p.user_id)+'" data-unlock-name="'+esc(p.display_name||p.username)+'" style="margin-top:6px;background:#fff;color:#800000;border:2px solid #800000;border-radius:8px;padding:7px 10px;font-weight:700">Unlock</button>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'" style="margin-top:6px;border-radius:8px;padding:7px 10px">Reject</button>':'')
+      :badge+'<br><span class="small" style="color:#555">Next login par lock ho jayega</span>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'" style="margin-top:6px;border-radius:8px;padding:7px 10px">Reject</button>':'');
+    const det=(k,v)=>'<div style="display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px solid #f0dede"><span style="color:#800000;font-weight:700">'+k+'</span><span style="text-align:right;overflow-wrap:anywhere">'+v+'</span></div>';
+    h+='<tr data-user-row="'+esc(p.user_id)+'" style="cursor:pointer"><td><b>'+esc(p.display_name||p.username)+'</b><br>@'+esc(p.username)+' <span style="color:#800000" data-expand-arrow>▸</span></td><td>'+action+'</td></tr>'
+      +'<tr class="hidden" data-user-detail="'+esc(p.user_id)+'"><td colspan="2" style="background:#fdf6f6">'
+      +det('Role',esc(p.role))
+      +det('Code / TSM',esc(p.dsr_code||'—')+(p.tsm?' · '+esc(p.tsm):''))
+      +det('Status',esc(status)+(a?' · Logins: '+esc(a.login_count):''))
+      +det('Device / Platform',esc(device))
+      +det('First Seen',fmtT(first))
+      +det('Last Login / Activity',fmtT(last))
+      +det('Reset Request',r?fmtT(r.requested_at)+' · '+esc(r.platform||''):'—')
+      +'</td></tr>';
   }
   h+='</tbody></table></div><p class="small">Last activity = latest app login, device claim, live location, or MVR upload available. Auth last-login is not exposed to the app.</p>';
   box.innerHTML=h;
+  box.querySelectorAll("[data-user-row]").forEach(row=>row.onclick=e=>{
+    if(e.target.closest("button"))return;
+    const det=box.querySelector('[data-user-detail="'+row.dataset.userRow+'"]');
+    if(det){det.classList.toggle("hidden");
+      const ar=row.querySelector("[data-expand-arrow]");
+      if(ar)ar.textContent=det.classList.contains("hidden")?"▸":"▾";}});
   box.querySelectorAll("[data-unlock-device]").forEach(b=>b.onclick=async()=>{
     const uid=b.dataset.unlockDevice,name=b.dataset.unlockName||"user";
     if(!confirm(name+" ka device unlock kar dein? Wo naye phone se login kar sakega."))return;
