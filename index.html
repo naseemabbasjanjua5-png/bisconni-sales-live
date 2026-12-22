@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=32').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=33').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -184,7 +184,6 @@
   .mvrphoto .req{color:#b00020;font-weight:800}
   .mvrphotobtns{display:flex;gap:8px;margin-top:10px}
   .mvrphotobtns label{flex:1;text-align:center;background:#800000;color:#fff;font-weight:800;padding:13px 6px;border-radius:10px;cursor:pointer}
-  .mvrphotobtns label.gallery{background:#fff;color:#800000;border:2px solid #800000}
   .mvrphotoprev{width:100%;max-height:340px;object-fit:cover;border-radius:10px;margin-top:10px;display:block}
   .mvrviewphoto{width:100%;max-height:420px;object-fit:contain;background:#111;border-radius:10px;margin:8px 0;display:block}
   /* Best DSR December ranking (Hafizabad belt first, % only) */
@@ -2641,9 +2640,10 @@ function renderMvrDsr(el){
       ).join("")
       +"</div>"
       +'<div class="mvrphoto"><h3>Shop Photo <span class="req">* Mandatory</span></h3>'
-      +'<p class="small" style="color:#555">Take a live photo of the shop / display with the camera. Gallery photos are not allowed. Upload will open only after all brands and photo are complete.</p>'
+      +'<p class="small" style="color:#555">Live camera only — gallery photos are not allowed and old photos will be rejected. Upload will open only after all brands and photo are complete.</p>'
       +(mvrPhotoUrl?'<img class="mvrphotoprev" src="'+mvrPhotoUrl+'" alt="Shop photo preview">'
         :(mvrExistingPhoto?'<p class="small" style="color:#177245;font-weight:700">✓ Photo already uploaded for this shop. You can replace it.</p>':""))
+      +(mvrErr?'<p class="small" style="color:#b00020;font-weight:800">'+esc(mvrErr)+'</p>':"")
       +'<div class="mvrphotobtns">'
       +'<label>📷 Take Live Photo<input id="mvrCamera" type="file" accept="image/*" capture="environment" hidden></label>'
       +'</div></div>'
@@ -2710,6 +2710,14 @@ function clearMvrPhoto(){
   mvrPhotoBlob=null; mvrPhotoUrl=""; mvrExistingPhoto="";
 }
 async function setMvrPhoto(file){
+  // Live-camera enforcement: capture="environment" opens the camera; if a
+  // phone still offers gallery, reject any photo not taken just now.
+  const ageMs=Date.now()-(file&&file.lastModified?file.lastModified:0);
+  if(!file||!file.lastModified||ageMs>15*60*1000||ageMs<-5*60*1000){
+    mvrPhotoBlob=null; if(mvrPhotoUrl&&mvrPhotoUrl.startsWith("blob:")) URL.revokeObjectURL(mvrPhotoUrl); mvrPhotoUrl="";
+    mvrErr="Gallery / old photo not allowed. Please capture a live photo now.";
+    renderMvr(); return;
+  }
   try{
     const bmp=await createImageBitmap(file);
     const scale=Math.min(1,1280/Math.max(bmp.width,bmp.height));
