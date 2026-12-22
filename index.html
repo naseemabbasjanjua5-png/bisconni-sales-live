@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=30').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=31').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -2116,24 +2116,37 @@ const BEST_DSR_PUBLIC_FALLBACK=[
  {rank:7,dsr:"D0222OB1",name:"Tanveer Hussain",score:59.9,kpi:{ach:57.1,cp:41.0,up:81.7,lppc:4.93,strike:51.0},why:"Rank 7 of 9 in Hafizabad belt."},
  {rank:8,dsr:"D0499OB1",name:"M Nadeem",score:58.2,kpi:{ach:52.9,cp:33.7,up:88.8,lppc:6.64,strike:35.4},why:"Rank 8 of 9 in Hafizabad belt."},
  {rank:9,dsr:"D0052OB5",name:"Tayyab Sultani",score:27.2,kpi:{ach:23.4,cp:14.3,up:41.3,lppc:4.00,strike:5.4},why:"Rank 9 of 9 in Hafizabad belt."}];
-let PUBLIC_BEST_ROWS=null,publicBestFetched=false,publicBestPushed=false;
+let PUBLIC_BEST_ROWS=null,publicBestFetched=false,publicBestPushedSig="";
+function validPublicBestRows(rows){
+  return Array.isArray(rows)&&rows.length>=BEST_DSR_PUBLIC_FALLBACK.length
+    &&rows.every(r=>r&&r.dsr&&r.name&&r.kpi&&isFinite(+r.score));
+}
 async function fetchPublicBest(){
   if(publicBestFetched||DEMO_MODE||!sb) return; publicBestFetched=true;
   try{
     const {data,error}=await sb.from("best_dsr_public").select("payload,updated_at").eq("id",1).maybeSingle();
-    if(!error&&data&&Array.isArray(data.payload)&&data.payload.length){
-      PUBLIC_BEST_ROWS=data.payload;
-      if(user) renderBestDsr(dsrDirectory(DATA),($("daySel")||{}).value||toISODate(new Date()));
+    if(!error&&data&&validPublicBestRows(data.payload)){
+      PUBLIC_BEST_ROWS=[...data.payload].sort((a,b)=>(a.rank||99)-(b.rank||99)||b.score-a.score);
+    }else{
+      /* Empty/short snapshot (seeded []): ignore it, keep embedded full
+         ranking; admin seeds the real payload on refresh/login. */
+      PUBLIC_BEST_ROWS=null;
+      if(user&&user.admin) pushPublicBest(BEST_DSR_PUBLIC_FALLBACK);
     }
+    if(user) renderBestDsr(dsrDirectory(DATA),($("daySel")||{}).value||toISODate(new Date()));
   }catch(e){}
 }
 function pushPublicBest(rows){
-  if(publicBestPushed||DEMO_MODE||!sb||!user||!user.admin||rows.length<2) return;
-  publicBestPushed=true;
-  const payload=rows.map(r=>({rank:r.rank,dsr:r.dsr,name:r.name,score:+r.score.toFixed(1),
+  if(DEMO_MODE||!sb||!user||!user.admin||!validPublicBestRows(rows)) return;
+  const payload=rows.map((r,i)=>({rank:i+1,dsr:r.dsr,name:r.name,score:+r.score.toFixed(1),
     kpi:{ach:+r.kpi.ach.toFixed(1),cp:+r.kpi.cp.toFixed(1),up:+r.kpi.up.toFixed(1),
          lppc:+r.kpi.lppc.toFixed(2),strike:+r.kpi.strike.toFixed(1)},why:r.why}));
-  sb.from("best_dsr_public").upsert({id:1,payload,updated_at:new Date().toISOString()}).then(()=>{},()=>{});
+  const sig=JSON.stringify(payload);
+  if(sig===publicBestPushedSig) return;
+  publicBestPushedSig=sig;
+  sb.from("best_dsr_public").upsert({id:1,payload,updated_at:new Date().toISOString()})
+    .then(res=>{ if(res&&res.error&&publicBestPushedSig===sig) publicBestPushedSig=""; },
+          ()=>{ if(publicBestPushedSig===sig) publicBestPushedSig=""; });
 }
 let bestDsrExpanded=new Set();
 function bestDsrRows(dir,day){
@@ -2167,10 +2180,17 @@ function renderBestDsr(dir,day){
   const localRows=bestDsrRows(dir,day);
   /* DSR/TSM RLS data is partial: use public snapshot so #1 hero + ranking
      show for every login. Admin (full data) refreshes the snapshot. */
+  /* Non-admin RLS data is partial even though the directory lists all 9
+     belt DSRs (others score 0), so NEVER rank from localRows for them:
+     public snapshot if valid, else embedded full ranking. Only admin
+     (full data) ranks locally and refreshes/seeds the snapshot. */
+  const adminFull=!!(user&&user.admin&&localRows.length>=BEST_DSR_PUBLIC_FALLBACK.length
+    &&localRows.filter(r=>r.score>0).length>=2);
   const rows=DEMO_MODE?localRows
-    :(PUBLIC_BEST_ROWS&&PUBLIC_BEST_ROWS.length>localRows.length)?PUBLIC_BEST_ROWS
-    :(localRows.length<BEST_DSR_PUBLIC_FALLBACK.length)?BEST_DSR_PUBLIC_FALLBACK:localRows;
-  if(!DEMO_MODE&&user&&user.admin&&localRows.length>=BEST_DSR_PUBLIC_FALLBACK.length) pushPublicBest(localRows);
+    :adminFull?localRows
+    :validPublicBestRows(PUBLIC_BEST_ROWS)?PUBLIC_BEST_ROWS
+    :BEST_DSR_PUBLIC_FALLBACK;
+  if(!DEMO_MODE&&adminFull) pushPublicBest(localRows);
   const beltLabel=DEMO_MODE?"Demo Belt":"Hafizabad Belt";
   el.innerHTML="<h2>Best DSR — December ("+beltLabel+")</h2>"
     +'<p class="small">Ranking 1 to down, % only. Tap a DSR name for KPI detail. '
