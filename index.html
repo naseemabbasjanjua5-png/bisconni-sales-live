@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=35').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=36').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -183,7 +183,9 @@
   .mvrphoto h3{margin:0 0 4px;color:#800000;font-size:16px}
   .mvrphoto .req{color:#b00020;font-weight:800}
   .mvrphotobtns{display:flex;gap:8px;margin-top:10px}
-  .mvrphotobtns label{flex:1;text-align:center;background:#800000;color:#fff;font-weight:800;padding:13px 6px;border-radius:10px;cursor:pointer}
+  .mvrphotobtns label,.mvrphotobtns button{flex:1;text-align:center;background:#800000;color:#fff;font-weight:800;padding:13px 6px;border-radius:10px;cursor:pointer;border:none;font-size:15px}
+  .mvrphotobtns button.cancel{background:#eee;color:#800000;border:1.5px solid #d9b8b8}
+  .mvrcam{width:100%;max-height:420px;background:#000;border-radius:10px;margin-top:10px;display:block;object-fit:cover}
   .mvrphotoprev{width:100%;max-height:340px;object-fit:cover;border-radius:10px;margin-top:10px;display:block}
   .mvrviewphoto{width:100%;max-height:420px;object-fit:contain;background:#111;border-radius:10px;margin:8px 0;display:block}
   /* Best DSR December ranking (Hafizabad belt first, % only) */
@@ -2528,6 +2530,7 @@ let mvrRows=null, mvrLoadedKey="", mvrOpenShop=null, mvrAnswers={};
 let mvrSearch="", mvrAdminSearch="", mvrMsg="", mvrErr="", mvrBusy=false;
 let mvrExpanded=new Set();
 let mvrPhotoBlob=null,mvrPhotoUrl="",mvrExistingPhoto="";
+let mvrCamStream=null,mvrCamOpen=false,mvrCamStarting=false;
 let mvrSignedUrls={};
 function mvrBrandGroups(source){
   const present=new Set();
@@ -2640,12 +2643,17 @@ function renderMvrDsr(el){
       ).join("")
       +"</div>"
       +'<div class="mvrphoto"><h3>Shop Photo <span class="req">* Mandatory</span></h3>'
-      +'<p class="small" style="color:#555">Live camera only — gallery photos are not allowed and old photos will be rejected. Upload will open only after all brands and photo are complete.</p>'
+      +'<p class="small" style="color:#555">Live camera only — gallery is not available. Photo will be captured inside the app. Upload will open only after all brands and photo are complete.</p>'
       +(mvrPhotoUrl?'<img class="mvrphotoprev" src="'+mvrPhotoUrl+'" alt="Shop photo preview">'
         :(mvrExistingPhoto?'<p class="small" style="color:#177245;font-weight:700">✓ Photo already uploaded for this shop. You can replace it.</p>':""))
       +(mvrErr?'<p class="small" style="color:#b00020;font-weight:800">'+esc(mvrErr)+'</p>':"")
+      +(mvrCamOpen?'<video id="mvrCamVideo" class="mvrcam" autoplay playsinline muted></video>':"")
       +'<div class="mvrphotobtns">'
-      +'<label>📷 Take Live Photo<input id="mvrCamera" type="file" accept="image/*" capture="environment" hidden></label>'
+      +(mvrCamOpen
+        ?'<button type="button" id="mvrCaptureBtn">📸 Capture Photo</button>'
+         +'<button type="button" class="cancel" id="mvrCamCancelBtn">Cancel</button>'
+        :'<button type="button" id="mvrCameraBtn"'+(mvrCamStarting?" disabled":"")+">"
+         +(mvrCamStarting?"Opening camera…":"📷 Take Live Photo")+"</button>")
       +'</div></div>'
       +'<button type="button" class="mvrupload" id="mvrUploadBtn"'
       +(mvrBusy||answered<brands.length||(!mvrPhotoBlob&&!mvrExistingPhoto)?" disabled":"")+">"
@@ -2658,8 +2666,11 @@ function renderMvrDsr(el){
         mvrAnswers[btn.dataset.mvrBrand]=btn.dataset.mvrVal==="yes";
         renderMvr();
       }));
-    ["mvrCamera"].forEach(id=>{ const inp=$(id);
-      inp.addEventListener("change",async()=>{ if(inp.files&&inp.files[0]) await setMvrPhoto(inp.files[0]); }); });
+    const camBtn=$("mvrCameraBtn"); if(camBtn) camBtn.addEventListener("click",startMvrCamera);
+    const capBtn=$("mvrCaptureBtn"); if(capBtn) capBtn.addEventListener("click",captureMvrPhoto);
+    const cancelBtn=$("mvrCamCancelBtn"); if(cancelBtn) cancelBtn.addEventListener("click",()=>{ stopMvrCamera(); renderMvr(); });
+    if(mvrCamOpen&&mvrCamStream){ const v=$("mvrCamVideo");
+      if(v&&v.srcObject!==mvrCamStream){ v.srcObject=mvrCamStream; v.play().catch(()=>{}); } }
     $("mvrUploadBtn").addEventListener("click",uploadMvr);
     return;
   }
@@ -2706,29 +2717,55 @@ function renderMvrDsr(el){
     }));
 }
 function clearMvrPhoto(){
+  stopMvrCamera();
   if(mvrPhotoUrl&&mvrPhotoUrl.startsWith("blob:")) URL.revokeObjectURL(mvrPhotoUrl);
   mvrPhotoBlob=null; mvrPhotoUrl=""; mvrExistingPhoto="";
 }
-async function setMvrPhoto(file){
-  // Live-camera enforcement: capture="environment" opens the camera; if a
-  // phone still offers gallery, reject any photo not taken just now.
-  const ageMs=Date.now()-(file&&file.lastModified?file.lastModified:0);
-  if(!file||!file.lastModified||ageMs>15*60*1000||ageMs<-5*60*1000){
-    mvrPhotoBlob=null; if(mvrPhotoUrl&&mvrPhotoUrl.startsWith("blob:")) URL.revokeObjectURL(mvrPhotoUrl); mvrPhotoUrl="";
-    mvrErr="Gallery / old photo not allowed. Please capture a live photo now.";
+function stopMvrCamera(){
+  if(mvrCamStream){ mvrCamStream.getTracks().forEach(t=>{ try{t.stop();}catch(e){} }); }
+  mvrCamStream=null; mvrCamOpen=false; mvrCamStarting=false;
+}
+async function startMvrCamera(){
+  if(mvrCamStarting||mvrCamOpen) return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    mvrErr="Camera is not available in this app/browser. Please allow Camera permission for Bisconni Sales in phone Settings, then try again. Gallery is not allowed.";
+    renderMvr(); return;
+  }
+  mvrCamStarting=true; mvrErr=""; renderMvr();
+  try{
+    mvrCamStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:960}},
+      audio:false});
+    mvrCamOpen=true; mvrCamStarting=false; mvrErr="";
+    mvrCamStream.getVideoTracks().forEach(t=>t.addEventListener("ended",()=>{
+      if(mvrCamOpen){ stopMvrCamera(); mvrErr="Camera closed. Please tap Take Live Photo again."; renderMvr(); }
+    }));
+  }catch(e){
+    stopMvrCamera();
+    mvrErr="Camera permission blocked. Please allow Camera for Bisconni Sales (phone Settings > Apps > Bisconni Sales > Permissions > Camera > Allow), then tap Take Live Photo again. Gallery is not allowed.";
+  }
+  renderMvr();
+}
+async function captureMvrPhoto(){
+  const v=$("mvrCamVideo");
+  if(!v||!v.videoWidth||!v.videoHeight){
+    mvrErr="Camera is still starting. Please wait a second and tap Capture Photo again.";
     renderMvr(); return;
   }
   try{
-    const bmp=await createImageBitmap(file);
-    const scale=Math.min(1,1280/Math.max(bmp.width,bmp.height));
+    const scale=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));
     const c=document.createElement("canvas");
-    c.width=Math.max(1,Math.round(bmp.width*scale));
-    c.height=Math.max(1,Math.round(bmp.height*scale));
-    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
-    mvrPhotoBlob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.78));
+    c.width=Math.max(1,Math.round(v.videoWidth*scale));
+    c.height=Math.max(1,Math.round(v.videoHeight*scale));
+    c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+    const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.78));
+    if(!blob) throw new Error("no blob");
+    stopMvrCamera();
     if(mvrPhotoUrl.startsWith("blob:")) URL.revokeObjectURL(mvrPhotoUrl);
-    mvrPhotoUrl=URL.createObjectURL(mvrPhotoBlob); mvrErr="";
-  }catch(e){ mvrErr="Photo could not be read. Please take the photo again."; }
+    mvrPhotoBlob=blob; mvrPhotoUrl=URL.createObjectURL(blob); mvrErr="";
+  }catch(e){
+    mvrErr="Photo could not be captured. Please tap Capture Photo again.";
+  }
   renderMvr();
 }
 async function mvrPhotoSignedUrl(path){
