@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=31').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=32').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -51,6 +51,8 @@
      incentive) while scrolling sideways. Colspan note rows excluded. */
   .tblwrap th:first-child:not([colspan]),.tblwrap td:first-child:not([colspan]){position:sticky;left:0;background:#fff;z-index:1;box-shadow:2px 0 4px rgba(0,0,0,.12)}
   .tblwrap th:first-child:not([colspan]){background:#f7e8e8;z-index:2}
+  /* App Users: User column scrolls with table (owner: don't freeze user) */
+  .tblwrap.nofreeze th:first-child,.tblwrap.nofreeze td:first-child{position:static;box-shadow:none}
   #brandTable td.achpct{font-weight:700;color:#800000;background:#fdf3f3}
   .uploads{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 
@@ -3311,7 +3313,7 @@ async function loadDeviceLockAdmin(){
   const users=prof.data||[];
   const reg=users.filter(p=>devices[p.user_id]).length;
   let h='<p><b>App Users ('+users.length+') · Registered device '+reg+' · Not registered '+(users.length-reg)+' · Reset requests '+(req.data||[]).length+'</b></p>';
-  h+='<div class="tblwrap"><table><thead><tr><th>User</th><th>Role</th><th>Code / TSM</th><th>Status</th><th>Device / Platform</th><th>First Seen</th><th>Last Login / Activity</th><th>Reset Request</th><th>Action</th></tr></thead><tbody>';
+  h+='<div class="tblwrap nofreeze"><table><thead><tr><th>User</th><th>Role</th><th>Code / TSM</th><th>Status</th><th>Device / Platform</th><th>First Seen</th><th>Last Login / Activity</th><th>Reset Request</th><th>Action</th></tr></thead><tbody>';
   for(const p of users){
     const d=devices[p.user_id],r=reqs[p.user_id],a=acts[p.user_id];
     const last=[a&&a.last_seen,d&&d.last_seen,p.dsr_code&&locBy[p.dsr_code],p.dsr_code&&mvrBy[p.dsr_code]].filter(Boolean).sort().pop();
