@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=38').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=39').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -44,7 +44,7 @@
   .msg{margin:10px 0;font-size:14px}.err{color:#ffd7d7;font-weight:600}.ok{color:#d8ffd8}
   .small{font-size:13px;opacity:.92}
   .hidden{display:none!important}
-  body[data-report="dashboard"] #reportsPane,body[data-report="dashboard"] #morePane,body[data-report="dashboard"] #cataloguePane,body[data-report="dashboard"] #detailSection,body[data-report="dashboard"] #brandPane,body[data-report="dashboard"] #zeroSection,body[data-report="dashboard"] #incentiveSection,body[data-report="dashboard"] #brandZeroSection,body[data-report="dashboard"] #endStockSection,body[data-report="dashboard"] #routeSection,body[data-report="dashboard"] #dailyTargetSection,body[data-report="dashboard"] #topZeroSection,body[data-report="dashboard"] #visitTimeSection,body[data-report="dashboard"] #stockAlertSection,body[data-report="dashboard"] #mvrSection,body[data-report="dashboard"] #bestDsrSection,body[data-report="dashboard"] #liveLocationSection{display:none!important}
+  body[data-report="dashboard"] #reportsPane,body[data-report="dashboard"] #morePane,body[data-report="dashboard"] #cataloguePane,body[data-report="dashboard"] #detailSection,body[data-report="dashboard"] #brandPane,body[data-report="dashboard"] #zeroSection,body[data-report="dashboard"] #incentiveSection,body[data-report="dashboard"] #brandZeroSection,body[data-report="dashboard"] #endStockSection,body[data-report="dashboard"] #routeSection,body[data-report="dashboard"] #dailyTargetSection,body[data-report="dashboard"] #planSection,body[data-report="dashboard"] #topZeroSection,body[data-report="dashboard"] #visitTimeSection,body[data-report="dashboard"] #stockAlertSection,body[data-report="dashboard"] #mvrSection,body[data-report="dashboard"] #bestDsrSection,body[data-report="dashboard"] #liveLocationSection{display:none!important}
   details summary{cursor:pointer;font-weight:700}
   #brandTable th,#brandTable td{padding:7px 8px}
   /* Freeze first column in every report table (brand, detail, zero,
@@ -292,6 +292,59 @@
   .skurow .sn{font-weight:800;font-size:15.5px}
   .skurow .sd{font-size:13px;color:#7a6a5f;line-height:1.35}
   .skurow .sp{margin-left:auto;font-weight:900;color:#800000;white-space:nowrap}
+
+  /* ===== Style B Modern Maroon (approved 25 Dec) UI only ===== */
+  :root{--maroon:#5c0000;--maroon2:#800000;--red:#c8102e;--gold:#d9a441;--cream:#fff8ee;--ink:#2b2118;--muted:#7a6a5f}
+  body{background:linear-gradient(180deg,#5c0000 0,#800000 190px,#f7f2ec 191px,#f7f2ec 100%);color:var(--ink);min-height:100dvh}
+  body.login-mode{background:radial-gradient(circle at 88% -5%,#a31621 0 18%,transparent 19%),radial-gradient(circle at -8% 92%,#7a0d16 0 20%,transparent 21%),linear-gradient(170deg,#6d0000,#3d0000)}
+  .wrap{max-width:760px;padding:14px 14px 20px}
+  header{margin:4px 0 14px}
+  body:not(.login-mode) header{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;min-height:52px}
+  body:not(.login-mode) header .logo,body:not(.login-mode) header h1{display:none}
+  body:not(.login-mode) #headSub{color:#fff;font-size:17px;font-weight:800;opacity:1;line-height:1.35}
+  body.login-mode .headerlogo{width:230px;max-width:68vw}
+  body.login-mode h1{color:#fff;font-size:30px;margin-top:16px}
+  body.login-mode #headSub{color:#f2c94c;font-weight:600}
+  #logoutBtn{position:static;flex:0 0 auto;background:#fff;color:var(--maroon);border-radius:999px;padding:9px 18px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .panel{background:#fff;color:var(--ink);border:1px solid #ead9c8;border-radius:20px;padding:16px;box-shadow:0 8px 24px rgba(60,0,0,.12)}
+  #loginView{border-radius:26px;padding:22px 20px}
+  #loginView label{color:var(--muted);font-size:14px}
+  input,select{border:1px solid #e3d2bd;border-radius:14px;padding:12px 14px;background:#fffdf9;color:var(--ink)}
+  input:focus,select:focus{outline:3px solid rgba(217,164,65,.45);border-color:var(--gold)}
+  #loginBtn{background:var(--red);color:#fff;border-radius:999px;padding:15px;font-size:17px;margin-top:6px;box-shadow:0 8px 20px rgba(200,16,46,.35)}
+  #fpBtn{background:var(--cream);color:var(--maroon);border:1.5px solid #ead9c8;border-radius:999px}
+  #loginView .small{color:var(--muted);text-align:center}
+  .err{color:#b00020}.ok{color:#177245}
+  #selectors{background:#fff;border:1px solid #ead9c8;border-radius:20px;padding:10px;box-shadow:0 8px 24px rgba(60,0,0,.12);grid-template-columns:repeat(2,minmax(0,1fr))}
+  @media(min-width:640px){#selectors{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  #selectors label{color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 3px 4px}
+  #selectors select,#selectors input{background:var(--cream);border-color:#f0e2c8;padding:9px 10px;font-weight:700;font-size:14px}
+  h2{color:var(--maroon);font-size:20px;margin:16px 2px 8px}
+  .small{color:var(--muted);opacity:1}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  @media(min-width:640px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .card{border:1px solid #ead9c8;border-radius:18px;padding:16px 10px;min-height:96px;box-shadow:0 6px 18px rgba(60,0,0,.10);text-align:left}
+  .card .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .card .v{color:var(--ink);font-size:24px;font-weight:900}
+  #cards .card:nth-child(3){background:linear-gradient(150deg,#6d0000,#800000);border:none}
+  #cards .card:nth-child(3) .l{color:#f2c94c}#cards .card:nth-child(3) .v{color:#fff;font-size:30px}
+  .tblwrap{border:1px solid #ead9c8;border-radius:16px;box-shadow:0 6px 18px rgba(60,0,0,.08)}
+  th{background:var(--cream);color:var(--maroon)}
+  .reportcards{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  @media(max-width:430px){.reportcards{gap:8px}.reportcard .rd{display:none}}
+  .reportcard{align-items:center;text-align:center;padding:14px 4px 12px;min-height:104px;border-radius:18px}
+  .reportcard .ric{width:46px;height:46px;background:#fbecec!important;color:var(--maroon)}
+  .reportcard .rt{font-size:13.5px}
+  #reportBar{background:linear-gradient(160deg,#6d0000,#4a0000);border:none;box-shadow:0 14px 36px rgba(60,0,0,.45)}
+  #reportBar .navtab{color:#f7e8d0}
+  #reportBar .navtab.active{background:var(--gold);color:#4a0000;box-shadow:0 6px 16px rgba(217,164,65,.45)}
+  body.has-reportbar{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  button{border-radius:12px}
+  .mvrupload{background:var(--red);color:#fff;border-radius:999px}
+  .mvrback{background:#fff;color:var(--maroon);border:1px solid #ead9c8}
+  .locdetailhead{color:var(--maroon)}
+  .sk{background:linear-gradient(100deg,#efe4d4 40%,#fff8ee 50%,#efe4d4 60%);background-size:200% 100%}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body data-report="dashboard">
@@ -307,11 +360,11 @@
   <!-- LOGIN -->
   <section id="loginView" class="panel hidden" style="max-width:460px;margin-left:auto;margin-right:auto">
     <label for="uid">User name</label>
-    <input id="uid" autocomplete="off" placeholder="User name">
+    <input id="uid" autocomplete="off" placeholder="@username">
     <label for="pwd">Password</label>
     <div class="pwdwrap"><input id="pwd" type="password" autocomplete="current-password"><button type="button" id="pwdEye" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <div class="msg err" id="loginErr"></div>
-    <button id="loginBtn" style="width:100%">Login</button>
+    <button id="loginBtn" style="width:100%">Sign In</button>
     <div id="fpBox" class="hidden">
       <button type="button" id="fpBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a3 3 0 0 1 3 3c0 2.5-.5 4.5-1 6"/><path d="M9.5 12.6c.1.5.1 1 .1 1.4 0 3-.4 5-1 7"/><path d="M6.5 10.5A6 6 0 0 1 18 12c0 3-.3 5.2-.8 7.2"/><path d="M4.6 8.2A9 9 0 0 1 21 12c0 2.6-.2 4.8-.6 6.8"/><path d="M3 12a9 9 0 0 1 1-3.9"/><path d="M6 15.5c-.1 2-.4 3.8-.9 5.5"/></svg><span>Login with Fingerprint</span></button>
     </div>
@@ -397,7 +450,6 @@
     </section>
     <section id="morePane" class="hidden">
       <h2>More</h2>
-      <h2>More Reports</h2>
       <div id="moreCards" class="reportcards"></div>
       <section id="appUpdateSection" style="margin-top:22px">
         <h2>App Update</h2>
@@ -443,6 +495,7 @@
       <div class="loclist" id="routeStops"></div>
     </section>
     <section id="dailyTargetSection" class="hidden"></section>
+    <section id="planSection" class="hidden"></section>
     <section id="topZeroSection" class="hidden"></section>
     <section id="visitTimeSection" class="hidden"></section>
     <section id="stockAlertSection" class="hidden"></section>
@@ -2513,9 +2566,71 @@ async function loadRoute(){
   drawRoute(pts,pts.length?pts.length+" location points on "+day+"."
     :"No route history for this DSR on "+day+". History starts after the new APK is installed and location is allowed.");
 }
+
+/* ===== Win Plan: per-DSR target + incentive suggestion (English) ===== */
+function renderWinPlan(dir,day){
+  const el=$("planSection"); if(!el||!user) return;
+  const codes=new Set(selectedCodes()), ym=day.slice(0,7);
+  const [y,mo,dd]=day.split("-").map(Number);
+  const daysLeft=Math.max(0,sellingDays(y,mo)-sellingDays(y,mo,dd));
+  const daysGone=Math.max(1,sellingDays(y,mo,dd));
+  const rows=sortDsrRows(dir.filter(r=>codes.has(r.dsr))).map(r=>{
+    const inc=dsrIncentive(DATA,dir,r.dsr,day), s=inc.stats;
+    const target=s.chTarget.TB, ach=s.achBy(day).TB;
+    const gap=Math.max(0,target-ach), achPct=target?100*ach/target:0;
+    const reqDaily=daysLeft?gap/daysLeft:gap;
+    const avgDaily=ach/daysGone;
+    const projected=target?100*(ach+avgDaily*daysLeft)/target:0;
+    const possible=inc.items.filter(i=>!i.earned&&i.status==="In-progress")
+      .reduce((a,i)=>a+i.amount,0);
+    const brandGaps=Object.keys(s.brandTarget).map(b=>({b,gap:(s.brandTarget[b]||0)-(s.brandAch[b]||0),
+      pct:s.brandTarget[b]?100*(s.brandAch[b]||0)/s.brandTarget[b]:0}))
+      .filter(x=>x.gap>0.05).sort((a,b)=>b.gap-a.gap).slice(0,3);
+    const chGaps=["RT","PS","WS"].filter(g=>s.chTarget[g]).map(g=>({g,
+      gap:Math.max(0,s.chTarget[g]-s.achBy(day)[g]),
+      pct:100*s.achBy(day)[g]/s.chTarget[g]})).sort((a,b)=>a.pct-b.pct);
+    const bought=new Set(s.mtd.map(x=>x[3]));
+    const uniShops=new Set(s.uni.map(x=>x[2]));
+    const zeroShops=[...uniShops].filter(c=>!bought.has(c)).length;
+    const status=achPct>=100?"Target achieved":projected>=100?"On track":
+      projected>=90?"Close - push needed":"At risk";
+    const actions=[];
+    if(gap>0) actions.push("Sell "+fmt(reqDaily,1)+" CTN every selling day ("+daysLeft+" days left, Friday off). Your average so far is "+fmt(avgDaily,1)+" CTN/day.");
+    else actions.push("Target complete. Protect incentive items and keep distribution growing.");
+    if(brandGaps.length) actions.push("Brand focus: "+brandGaps.map(x=>x.b+" (gap "+fmt(x.gap,1)+" CTN, "+fmt(x.pct,0)+"%)").join(", ")+".");
+    if(chGaps.length&&chGaps[0].gap>0) actions.push("Channel focus: "+chGaps[0].g+" is weakest at "+fmt(chGaps[0].pct,0)+"% (gap "+fmt(chGaps[0].gap,1)+" CTN).");
+    if(zeroShops) actions.push("Convert zero purchase shops: "+zeroShops+" shops have not bought this month. Visit top zero shops first.");
+    if(s.cp!=null&&s.cp<70) actions.push("Call Productivity is "+fmt(s.cp,1)+"% - reach 70% to win "+rs(5000)+". Make every scheduled call productive.");
+    inc.items.filter(i=>!i.earned&&i.status==="In-progress").slice(0,3)
+      .forEach(i=>actions.push("Incentive chance: "+i.item+" ("+rs(i.amount)+") - "+i.criteria+". Current: "+i.current+"."));
+    return {r,target,ach,gap,achPct,reqDaily,avgDaily,projected,status,
+      earned:inc.total,possible,brandGaps,actions};
+  });
+  el.innerHTML="<h2>Win Plan - Target & Incentive Suggestion</h2>"
+    +'<p class="small">Based on sales history up to '+esc(day)+". "+daysLeft
+    +" selling days left (Friday off). Tap a DSR for his full plan.</p>"
+    +'<div class="tblwrap"><table><tr><th>DSR</th><th>Ach %</th><th>Gap CTN</th>'
+    +"<th>Required / Day</th><th>Projected %</th><th>Incentive Earned</th>"
+    +"<th>Still Possible</th><th>Status</th></tr>"
+    +(rows.length?rows.map(x=>"<tr><td>"+esc(x.r.name)+'</td><td class="achpct">'
+      +fmt(x.achPct,1)+"%</td><td>"+fmt(x.gap,1)+"</td><td><b>"+fmt(x.reqDaily,1)
+      +"</b></td><td>"+fmt(x.projected,1)+"%</td><td>"+rs(x.earned)+"</td><td>"
+      +rs(x.possible)+"</td><td>"+esc(x.status)+"</td></tr>").join("")
+      :'<tr><td colspan="8">No data for this selection.</td></tr>')
+    +"</table></div>"
+    +rows.map(x=>'<details class="panel" style="margin-top:10px"><summary>'
+      +esc(x.r.name)+" - "+esc(x.status)+" ("+fmt(x.achPct,1)+"%)</summary>"
+      +'<p class="small">Target '+fmt(x.target,1)+" CTN · Achieved "+fmt(x.ach,1)
+      +" CTN · Gap "+fmt(x.gap,1)+" CTN · Required "+fmt(x.reqDaily,1)
+      +" CTN/day · Average "+fmt(x.avgDaily,1)+" CTN/day · Projected "
+      +fmt(x.projected,1)+"% · Incentive earned "+rs(x.earned)
+      +" · Still possible "+rs(x.possible)+"</p><ol style=\"margin:6px 0;padding-left:20px;line-height:1.6\">"
+      +x.actions.map(a=>"<li>"+esc(a)+"</li>").join("")+"</ol></details>").join("");
+}
+
 function renderNewReports(dir,day){
   renderEndStock(dir,day); renderStockAlert(dir,day);
-  renderDailyTarget(dir,day); renderTopZero(dir,day);
+  renderDailyTarget(dir,day); renderWinPlan(dir,day); renderTopZero(dir,day);
   renderVisitTime(dir,day); renderMvr(); renderBestDsr(dir,day);
 }
 
@@ -2900,7 +3015,7 @@ const REPORT_PANES={dashboard:"dashPane",brand:"brandPane",zero:"zeroSection",
   liveLocation:"liveLocationSection",endStock:"endStockSection",
   route:"routeSection",dailyTarget:"dailyTargetSection",
   topZero:"topZeroSection",visitTime:"visitTimeSection",
-  stockAlert:"stockAlertSection",mvr:"mvrSection",bestDsr:"bestDsrSection",
+  stockAlert:"stockAlertSection",plan:"planSection",mvr:"mvrSection",bestDsr:"bestDsrSection",
   reports:"reportsPane",more:"morePane",catalogue:"cataloguePane"};
 const DETAIL_PANES={tsm:"tsmDetail",distributor:"distributorDetail",dsr:"dsrDetail"};
 let currentReport="dashboard";
@@ -2939,6 +3054,7 @@ const REPORT_CARDS=[
   {key:"zero",label:"Zero Purchase",desc:"Today / MTD",icon:"cart",color:"#b00020",group:"main"},
   {key:"endStock",label:"End Stock",desc:"Brand-wise stock",icon:"boxes",color:"#5b5bd6",group:"main"},
   {key:"stockAlert",label:"Stock Alert",desc:"Low stock warning",icon:"bell",color:"#d97c06",group:"main"},
+  {key:"plan",label:"Win Plan",desc:"Target + incentive plan",icon:"target",color:"#c9930a",group:"main"},
   {key:"dailyTarget",label:"Daily Target",desc:"Aaj ka target",icon:"target",color:"#800000",group:"main"},
   {key:"distributor",label:"Town-wise",desc:"15 towns",icon:"building",color:"#177245",group:"main"},
   {key:"tsm",label:"TSM-wise",desc:"Team performance",icon:"users",color:"#5b5bd6",group:"main"},
