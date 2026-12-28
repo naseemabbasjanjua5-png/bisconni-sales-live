@@ -6,14 +6,14 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=46').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=47').catch(function(){});});}</script>
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://vutvdsmuordptjvaybtp.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://vutvdsmuordptjvaybtp.supabase.co wss://vutvdsmuordptjvaybtp.supabase.co; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Bisconni Sales</title>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://cdn.sheetjs.com">
+<link rel="dns-prefetch" href="https://tile.openstreetmap.org">
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#800000;color:#fff}
@@ -46,6 +46,7 @@
   .msg{margin:10px 0;font-size:14px}.err{color:#ffd7d7;font-weight:600}.ok{color:#d8ffd8}
   .small{font-size:13px;opacity:.92}
   .hidden{display:none!important}
+  #offlineBar{position:fixed;left:10px;right:10px;bottom:86px;z-index:9999;background:#3d0000;color:#fff;border:1px solid #d4af37;border-radius:12px;padding:10px 12px;text-align:center;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)}
   body[data-report="dashboard"] #reportsPane,body[data-report="dashboard"] #morePane,body[data-report="dashboard"] #cataloguePane,body[data-report="dashboard"] #detailSection,body[data-report="dashboard"] #brandPane,body[data-report="dashboard"] #zeroSection,body[data-report="dashboard"] #incentiveSection,body[data-report="dashboard"] #brandZeroSection,body[data-report="dashboard"] #endStockSection,body[data-report="dashboard"] #routeSection,body[data-report="dashboard"] #dailyTargetSection,body[data-report="dashboard"] #planSection,body[data-report="dashboard"] #topZeroSection,body[data-report="dashboard"] #visitTimeSection,body[data-report="dashboard"] #stockAlertSection,body[data-report="dashboard"] #mvrSection,body[data-report="dashboard"] #bestDsrSection,body[data-report="dashboard"] #liveLocationSection{display:none!important}
   details summary{cursor:pointer;font-weight:700}
   #brandTable th,#brandTable td{padding:7px 8px}
@@ -1103,7 +1104,64 @@ function initSupabase(){
     {auth:{persistSession:true,autoRefreshToken:true}});
   return sb;
 }
+/* Phase 4: lazy libraries, offline state, retry. English only. */
+const _libCache={};
+function loadScriptOnce(url){
+  if(_libCache[url]) return _libCache[url];
+  _libCache[url]=new Promise((resolve,reject)=>{
+    let tries=0;
+    const attempt=()=>{
+      tries++;
+      const el=document.createElement("script"); el.src=url; el.async=true;
+      const timer=setTimeout(()=>{ el.remove(); fail(new Error("Library load timed out.")); },15000);
+      const fail=e=>{ clearTimeout(timer); if(tries<2) setTimeout(attempt,800); else { delete _libCache[url]; reject(e); } };
+      el.onload=()=>{ clearTimeout(timer); resolve(true); };
+      el.onerror=()=>fail(new Error("Library could not load. Check internet and try again."));
+      document.head.appendChild(el);
+    };
+    attempt();
+  });
+  return _libCache[url];
+}
+async function loadLeaflet(){
+  if(typeof L!=="undefined") return true;
+  if(!document.querySelector('link[data-leaflet-css]')){
+    const css=document.createElement("link"); css.rel="stylesheet"; css.dataset.leafletCss="1";
+    css.href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(css);
+  }
+  await loadScriptOnce("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js");
+  return typeof L!=="undefined";
+}
+async function loadSheetJS(){
+  if(typeof XLSX!=="undefined") return true;
+  await loadScriptOnce("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js");
+  return typeof XLSX!=="undefined";
+}
+function updateOfflineBar(){
+  let bar=document.getElementById("offlineBar");
+  if(!bar){ bar=document.createElement("div"); bar.id="offlineBar"; bar.className="hidden";
+    bar.textContent="You are offline. Showing the last loaded screen. Reconnect to refresh data.";
+    document.body.appendChild(bar); }
+  bar.classList.toggle("hidden",navigator.onLine);
+}
+window.addEventListener("offline",updateOfflineBar);
+window.addEventListener("online",()=>{ updateOfflineBar(); });
+document.addEventListener("DOMContentLoaded",updateOfflineBar);
+let _fetchMyDataInFlight=null;
 async function fetchMyData(){
+  if(_fetchMyDataInFlight) return _fetchMyDataInFlight;
+  _fetchMyDataInFlight=(async()=>{
+  let lastError=null;
+  for(let attempt=0;attempt<2;attempt++){
+    const {data:rows,error}=await sb.from("app_data").select("dsr_code,dataset,payload");
+    if(!error){ const out=assembleData(rows); DATA=out.data; LAST_MONTH_SKU_BILL=out.baseline; DATA_NOTE=out.note; return rows.length; }
+    lastError=error;
+    if(attempt===0) await new Promise(r=>setTimeout(r,900));
+  }
+  throw lastError;
+  })();
+  try{ return await _fetchMyDataInFlight; } finally { _fetchMyDataInFlight=null; }
+  /* unreachable legacy path kept out of execution */
   const {data:rows,error}=await sb.from("app_data").select("dsr_code,dataset,payload");
   if(error) throw error;
   const out=assembleData(rows);
@@ -2126,8 +2184,8 @@ async function readUpload(file){
     const text=await file.text();
     if(/<table/i.test(text)) return parseHtmlTables(text);
   }
-  if(typeof XLSX==="undefined")
-    throw new Error("Excel reader (SheetJS) did not load — check internet and reopen the app.");
+  if(!(await loadSheetJS().catch(()=>false)))
+    throw new Error("Excel reader could not load. Check internet and try again.");
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
   let sheets=wb.SheetNames.filter(s=>s.trim().toLowerCase()!=="filters");
   if(!sheets.length) sheets=wb.SheetNames;
@@ -2818,15 +2876,16 @@ function initRouteReport(){
   }
   setTimeout(()=>{ if(routeMap) routeMap.invalidateSize(); },80);
 }
-function ensureRouteMap(){
-  if(routeMap||typeof L==="undefined") return routeMap;
+async function ensureRouteMap(){
+  if(routeMap) return routeMap;
+  if(!(await loadLeaflet().catch(()=>false))) return null;
   routeMap=L.map("routeMap").setView([32.07,73.69],12);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     {maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(routeMap);
   return routeMap;
 }
-function drawRoute(points,label){
-  const map=ensureRouteMap(), note=$("routeNote"), stops=$("routeStops");
+async function drawRoute(points,label){
+  const map=await ensureRouteMap(), note=$("routeNote"), stops=$("routeStops");
   if(!map){ note.textContent="Map could not load. Check internet and reopen Route."; return; }
   if(routeLayer){ map.removeLayer(routeLayer); routeLayer=null; }
   if(!points.length){ note.textContent=label; stops.innerHTML=""; return; }
@@ -3623,10 +3682,10 @@ function downloadBlob(blob,name){
   a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),8000);
 }
-function downloadExportExcel(dir,day){
+async function downloadExportExcel(dir,day){
   const data=exportRows(dir,day);
   try{
-    if(typeof XLSX!=="undefined"){
+    if(await loadSheetJS().catch(()=>false)){
       const wb=XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb,
         XLSX.utils.aoa_to_sheet([data.head,...data.rows]),data.title.slice(0,31));
@@ -4112,8 +4171,9 @@ function locDistributor(row){
   try{ if(typeof DATA!=="undefined"&&DATA) return distributorForDsr(DATA,row.dsr_code); }catch(e){}
   return "";
 }
-function ensureLiveMap(){
-  if(liveMap||typeof L==="undefined") return liveMap;
+async function ensureLiveMap(){
+  if(liveMap) return liveMap;
+  if(!(await loadLeaflet().catch(()=>false))) return null;
   liveMap=L.map("liveMap").setView([32.07,73.69],11); // Hafizabad
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     {maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(liveMap);
@@ -4144,7 +4204,7 @@ async function refreshLiveLocations(fit){
     if(r.pinLat===undefined){ r.pinLat=r.lat; r.pinLng=r.lng;
       r.pinAt=r.updated_at; r.pinAccuracy=r.accuracy; }
   }
-  const map=ensureLiveMap();
+  const map=await ensureLiveMap();
   if(!map){ note.textContent="Map could not load. Check internet and reopen Live Location."; return; }
   const seen=new Set(), bounds=[];
   for(const r of liveRows){
@@ -4153,7 +4213,7 @@ async function refreshLiveLocations(fit){
     const name=locName(r);
     const accTxt=r.pinAccuracy?("Accuracy ±"+Math.round(r.pinAccuracy)+" m"):"Accuracy —";
     const photo=DSR_PHOTOS[r.dsr_code]||"";
-    const popup=(photo?'<img class="locpopupphoto" src="'+photo+'" alt="'+esc(name)+'">':"")
+    const popup=(photo?'<img loading="lazy" decoding="async" class="locpopupphoto" src="'+photo+'" alt="'+esc(name)+'">':"")
       +"<b>"+esc(name)+"</b><br>"+esc(locTown(r))+" · "+esc(locDistributor(r))+"<br>"+esc(st.label)
       +"<br>"+accTxt+(r.lowAccuracy?"<br>Latest fix low accuracy (±"+Math.round(r.accuracy)+" m) — pin shows last accurate point":"")
       +"<br>"+Number(r.pinLat).toFixed(6)+", "+Number(r.pinLng).toFixed(6);
@@ -4180,7 +4240,7 @@ async function refreshLiveLocations(fit){
     return '<button type="button" class="locrow'+(r.dsr_code===liveSelected?" selected":"")
       +'" data-loc-code="'+esc(r.dsr_code)+'">'
       +(DSR_PHOTOS[r.dsr_code]
-        ?'<span class="locavatarwrap"><img class="locavatar" src="'+DSR_PHOTOS[r.dsr_code]+'" alt="'+esc(locName(r))+'"><span class="locdot '+st.cls+'"></span></span>'
+        ?'<span class="locavatarwrap"><img loading="lazy" decoding="async" class="locavatar" src="'+DSR_PHOTOS[r.dsr_code]+'" alt="'+esc(locName(r))+'"><span class="locdot '+st.cls+'"></span></span>'
         :'<span class="locdot '+st.cls+'"></span>')
       +'<span class="locname"><b>'+esc(locName(r))+'</b><span>'
       +esc(locTown(r))+" · "+esc(locDistributor(r))
@@ -4194,12 +4254,12 @@ async function refreshLiveLocations(fit){
     map.fitBounds(bounds,{padding:[36,36],maxZoom:13});
   setTimeout(()=>map.invalidateSize(),60);
 }
-function selectLiveDsr(code,scroll){
+async function selectLiveDsr(code,scroll){
   const r=liveRows.find(x=>x.dsr_code===code); if(!r) return;
   liveSelected=code;
   document.querySelectorAll("#liveLocList .locrow").forEach(b=>
     b.classList.toggle("selected",b.dataset.locCode===code));
-  const map=ensureLiveMap(); if(!map) return;
+  const map=await ensureLiveMap(); if(!map) return;
   map.flyTo([r.pinLat,r.pinLng],17); // exact (accurate) location
   const m=liveMarkers[code];
   if(m) setTimeout(()=>m.openPopup(),650);
