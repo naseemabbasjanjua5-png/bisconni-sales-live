@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=43').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=44').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -591,6 +591,33 @@
 
   #cards .card:nth-child(3){background:var(--pg-glass);border:1px solid var(--pg-border)}
   input,select{color-scheme:dark}
+
+  /* Phase 0 — More screen EXACT approved Premium Glass mockup (28 Dec).
+     Mockup has: centred logo only (no logout/filters/data line),
+     "More" + name-role subtitle, tall glass rows, App Update last.
+     Filters/logout remain on every other tab. */
+  body[data-report="more"] #selectors,body[data-report="more"] #headSub,
+  body[data-report="more"] #logoutBtn,body[data-report="more"] #locHoursNote{display:none!important}
+  body[data-report="more"] header{margin:6px 0 4px}
+  body[data-report="more"] .headerlogo{width:164px;max-width:46vw}
+  #morePane{padding:0 2px}
+  #morePane>h2{font-size:34px;font-weight:800;margin:20px 0 5px;line-height:1.15}
+  #moreSub{color:var(--pg-cream);font-size:16px;font-weight:500;margin:0 0 22px}
+  #moreCards{gap:14px}
+  #moreCards .reportcard,#appUpdateCheck.more-row{flex-direction:row;align-items:center;
+    text-align:left;min-height:76px;width:100%;padding:0 22px;gap:18px;border-radius:22px;
+    background:var(--pg-glass);border:1px solid var(--pg-border);color:#fff;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 30px rgba(20,0,5,.38)}
+  #moreCards .reportcard .ric,#appUpdateCheck .ric{color:var(--pg-gold2);background:transparent!important}
+  #moreCards .reportcard .ric svg,#appUpdateCheck .ric svg{width:32px;height:32px;stroke-width:1.7}
+  #moreCards .reportcard .rt,#appUpdateCheck .rt{font-size:20px;font-weight:800;flex:1 1 auto;color:#fff}
+  #moreCards .reportcard::after,#appUpdateCheck.more-row::after{content:"›";
+    color:var(--pg-gold2);font-size:30px;font-weight:700;line-height:1}
+  #appUpdateSection{background:transparent;border:none;box-shadow:none;
+    border-radius:0;padding:0;margin-top:14px}
+  #appUpdateStatus{margin:10px 4px 0}
+  #appUpdateSection .row{margin:10px 0 0}
+  #adminPanel{margin-top:14px}
 </style>
 </head>
 <body data-report="dashboard">
@@ -642,23 +669,12 @@
   <section id="dashView" class="hidden">
     <nav id="reportBar" aria-label="Main">
       <button type="button" class="navtab active" data-nav="home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg><span>Home</span></button>
-      <button type="button" class="navtab" data-nav="mvr"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0"/><path d="m9 14 2 2 4-4"/></svg><span>MVR</span></button>
-      <button type="button" class="navtab" data-nav="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-8"/><path d="M21 20H3"/></svg><span>Reports</span></button>
+      <button type="button" class="navtab" data-nav="mvr"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3.5" width="12" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>MVR</span></button>
+      <button type="button" class="navtab" data-nav="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/><circle cx="16" cy="16" r="2.6"/></svg><span>Reports</span></button>
       <button type="button" class="navtab" data-nav="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>Location</span></button>
-      <button type="button" class="navtab" data-nav="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="1.4"/><circle cx="12" cy="5" r="1.4"/><circle cx="19" cy="5" r="1.4"/><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/><circle cx="5" cy="19" r="1.4"/><circle cx="12" cy="19" r="1.4"/><circle cx="19" cy="19" r="1.4"/></svg><span>More</span></button>
+      <button type="button" class="navtab" data-nav="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg><span>More</span></button>
     </nav>
 
-    <details id="adminPanel" class="panel hidden">
-      <summary>Admin: App Users, Device Lock & Uploads</summary>
-      <p class="small">Upload newer Salesflo files here — they are saved to Supabase (per DSR) and every login then sees the fresh data allowed for his role.</p>
-      <div class="uploads" id="uploads"></div>
-      <div class="msg" id="uploadMsg"></div>
-      <button id="clearBtn">Reload data from server</button>
-      <h3>App Users — Who Is Using the App</h3>
-      <p class="small">One user, one device — Admin, TSM aur DSR sab locked. Reset karne se user agle phone se login kar sakega (wo phone register ho jayega).</p>
-      <div id="deviceLockBox"><p class="small">Loading…</p></div>
-      <button id="deviceLockRefresh" type="button">Refresh app users</button>
-    </details>
 
     <div class="row" id="selectors">
       <div id="tsmBox"><label for="tsmSel">TSM</label><select id="tsmSel"></select></div>
@@ -696,12 +712,23 @@
     </section>
     <section id="morePane" class="hidden">
       <h2>More</h2>
+      <p id="moreSub"></p>
       <div id="moreCards" class="reportcards"></div>
-      <section id="appUpdateSection" style="margin-top:22px">
-        <h2>App Update</h2>
-        <p class="small" id="appUpdateStatus">Check for a new APK version.</p>
-        <div class="row" style="margin:8px 0">
-          <div style="flex:0 0 auto"><button id="appUpdateCheck" type="button">Check for Update</button></div>
+    <details id="adminPanel" class="panel hidden">
+      <summary>Admin: App Users, Device Lock & Uploads</summary>
+      <p class="small">Upload newer Salesflo files here — they are saved to Supabase (per DSR) and every login then sees the fresh data allowed for his role.</p>
+      <div class="uploads" id="uploads"></div>
+      <div class="msg" id="uploadMsg"></div>
+      <button id="clearBtn">Reload data from server</button>
+      <h3>App Users — Who Is Using the App</h3>
+      <p class="small">One user, one device — Admin, TSM aur DSR sab locked. Reset karne se user agle phone se login kar sakega (wo phone register ho jayega).</p>
+      <div id="deviceLockBox"><p class="small">Loading…</p></div>
+      <button id="deviceLockRefresh" type="button">Refresh app users</button>
+    </details>
+      <section id="appUpdateSection">
+        <button id="appUpdateCheck" class="more-row" type="button"><span class="ric"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg></span><span class="rt">App Update</span></button>
+        <p class="small" id="appUpdateStatus"></p>
+        <div class="row">
           <div style="flex:0 0 auto"><a id="appUpdateDownload" class="hidden" href="Bisconni-Sales-v18.apk" download="Bisconni-Sales-v18.apk"><button type="button">Download Update</button></a></div>
         </div>
       </section>
@@ -3288,7 +3315,9 @@ const REPORT_ICONS={
   tag:'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
   gift:'<rect x="4" y="10" width="16" height="10"/><path d="M12 10v10M4 14h16M12 10a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 10a3 3 0 1 0-3-3c0 2 3 3 3 3z"/>',
   route:'<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M6 16.6V12a3 3 0 0 1 3-3h6a3 3 0 0 0 3-3"/>',
-  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'};
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  trend:'<path d="M4 20 20 4"/><path d="M9 4h11v11"/>',
+  phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'};
 /* group: main = Reports tab, more = More tab. Dashboard shows KPI
    cards only (no duplicate report cards — Reports tab is separate).
    Every existing report stays reachable; reportAllowed() role rules
@@ -3301,17 +3330,17 @@ const REPORT_CARDS=[
   {key:"endStock",label:"End Stock",desc:"Brand-wise stock",icon:"boxes",color:"#5b5bd6",group:"main"},
   {key:"stockAlert",label:"Stock Alert",desc:"Low stock warning",icon:"bell",color:"#d97c06",group:"main"},
   {key:"plan",label:"Win Plan",desc:"Target + incentive plan",icon:"target",color:"#c9930a",group:"main"},
-  {key:"dailyTarget",label:"Daily Target",desc:"Aaj ka target",icon:"target",color:"#800000",group:"main"},
   {key:"distributor",label:"Town-wise",desc:"15 towns",icon:"building",color:"#177245",group:"main"},
   {key:"tsm",label:"TSM-wise",desc:"Team performance",icon:"users",color:"#5b5bd6",group:"main"},
   {key:"dsr",label:"DSR-wise",desc:"DSR performance",icon:"users",color:"#177245",group:"main"},
   {key:"brand",label:"Brand-wise",desc:"Target vs Ach",icon:"tag",color:"#c9930a",group:"main"},
   {key:"catalogue",label:"Catalogue",desc:"Brand + SKU pics",icon:"boxes",color:"#800000",group:"main"},
-  {key:"incentive",label:"Incentive",desc:"Slab earning",icon:"gift",color:"#c9930a",group:"more"},
-  {key:"brandZero",label:"Brand Zero",desc:"Brand zero shops",icon:"cart",color:"#b00020",group:"more"},
-  {key:"topZero",label:"Top Zero",desc:"Top zero shops",icon:"chart",color:"#800000",group:"more"},
-  {key:"visitTime",label:"Visit Time",desc:"Field time",icon:"clock",color:"#5b5bd6",group:"more"},
-  {key:"route",label:"Route History",desc:"DSR route map",icon:"route",color:"#177245",group:"more"}];
+  {key:"incentive",label:"Incentive",desc:"Slab earning",icon:"gift",color:"#c9930a",group:"main"},
+  {key:"brandZero",label:"Brand Zero",desc:"Brand zero shops",icon:"cart",color:"#b00020",group:"main"},
+  {key:"topZero",label:"Top Zero",desc:"Top zero shops",icon:"chart",color:"#800000",group:"main"},
+  {key:"dailyTarget",label:"Daily Target",desc:"Aaj ka target",icon:"trend",color:"#800000",group:"more"},
+  {key:"route",label:"Route History",desc:"DSR route map",icon:"route",color:"#177245",group:"more"},
+  {key:"visitTime",label:"Visit Time",desc:"Field time",icon:"clock",color:"#5b5bd6",group:"more"}];
 function reportCardHTML(c){
   return '<button type="button" class="reportcard" data-card-report="'+c.key+'">'
     +'<span class="ric" style="background:'+c.color+'"><svg viewBox="0 0 24 24" aria-hidden="true">'
@@ -3319,6 +3348,8 @@ function reportCardHTML(c){
     +'<span class="rd">'+esc(c.desc)+'</span></button>';
 }
 function renderReportCards(){
+  const sub=$("moreSub");
+  if(sub&&user) sub.textContent=user.name+" \u2022 "+(DEMO_MODE?"Demo":user.admin?"Admin":user.role==="tsm"?"TSM":"DSR");
   const allowed=REPORT_CARDS.filter(c=>reportAllowed(c.key));
   const fill=(id,list)=>{ const el=$(id); if(!el) return;
     el.innerHTML=list.map(reportCardHTML).join("");
@@ -3326,6 +3357,22 @@ function renderReportCards(){
       b.addEventListener("click",()=>showReport(b.dataset.cardReport))); };
   fill("reportsCards",allowed.filter(c=>c.group==="main"));
   fill("moreCards",allowed.filter(c=>c.group==="more"));
+  /* Mockup More rows 1-2 (Admin only): App Users, Device Lock.
+     Both open the existing admin panel below the rows. */
+  if(user&&user.admin&&!DEMO_MODE){
+    const mc=$("moreCards");
+    const adminRows=[["users","App Users","users"],["lock","Device Lock","phone"]]
+      .map(([k,label,icon])=>'<button type="button" class="reportcard" data-admin-row="'+k+'">'
+        +'<span class="ric"><svg viewBox="0 0 24 24" aria-hidden="true">'+REPORT_ICONS[icon]
+        +'</svg></span><span class="rt">'+label+'</span></button>').join("");
+    mc.insertAdjacentHTML("afterbegin",adminRows);
+    mc.querySelectorAll("[data-admin-row]").forEach(b=>b.addEventListener("click",()=>{
+      const panel=$("adminPanel"); if(!panel) return;
+      panel.classList.remove("hidden"); panel.open=true;
+      const target=b.dataset.adminRow==="lock"?$("deviceLockBox"):panel;
+      (target||panel).scrollIntoView({behavior:"smooth",block:"start"});
+    }));
+  }
 }
 function navKeyFor(key){
   if(key==="dashboard") return "home";
@@ -3408,8 +3455,7 @@ function applyReportTab(){
     const h2=detail.querySelector("h2"); if(h2) h2.classList.add("hidden");
   }
   const admin=$("adminPanel");
-  if(admin&&user&&user.admin&&!DEMO_MODE)
-    admin.classList.toggle("hidden",key!=="dashboard");
+  if(admin&&key!=="more") admin.classList.add("hidden");
   if(key==="zero"){ const z=$("zeroSection"); if(z) z.open=true; }
   setActiveChip(key);
 }
