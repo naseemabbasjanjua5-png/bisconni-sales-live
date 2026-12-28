@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=47').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=48').catch(function(){});});}</script>
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://vutvdsmuordptjvaybtp.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://vutvdsmuordptjvaybtp.supabase.co wss://vutvdsmuordptjvaybtp.supabase.co; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Bisconni Sales</title>
@@ -4365,9 +4365,9 @@ function stopLocationSharing(){
 let deviceLockProfile=null;
 async function sha256Hex(text){
   try{
-    const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+    const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(text)));
     return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
-  }catch(e){ let h=0; for(const c of text) h=(h*31+c.charCodeAt(0))>>>0;
+  }catch(e){ let h=0; for(const c of String(text)) h=(h*31+c.charCodeAt(0))>>>0;
     return "fallback"+h.toString(16).padStart(8,"0").repeat(4); }
 }
 function rawDeviceId(){
@@ -4725,7 +4725,7 @@ function safeUpdateFile(name,fallback){
   const n=String(name||"");
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n)&&!n.includes("..")?n:fallback;
 }
-async function sha256Hex(bytes){
+async function sha256HexBytes(bytes){
   if(!(window.crypto&&crypto.subtle)) throw new Error("sha unavailable");
   const h=await crypto.subtle.digest("SHA-256",bytes);
   return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -4763,7 +4763,7 @@ document.addEventListener("DOMContentLoaded",()=>{
       if(b64.length<10000||!/^[A-Za-z0-9+/=]+$/.test(b64))throw new Error("apk incomplete");
       const bin=atob(b64), bytes=new Uint8Array(bin.length);
       for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-      const actual=await sha256Hex(bytes);
+      const actual=await sha256HexBytes(bytes);
       if(actual!==expected) throw new Error("sha mismatch");
       const b=window.AndroidBridge;
       if(b&&typeof b.installApkVerified==="function"){
