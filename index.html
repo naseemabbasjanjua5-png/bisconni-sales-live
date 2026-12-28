@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=41').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=43').catch(function(){});});}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -345,6 +345,252 @@
   .locdetailhead{color:var(--maroon)}
   .sk{background:linear-gradient(100deg,#efe4d4 40%,#fff8ee 50%,#efe4d4 60%);background-size:200% 100%}
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+  /* ===== Premium Glass (approved 28 Dec) — UI only, no logic change =====
+     Exact approved look: maroon/orange gradient, frosted translucent
+     cards, thin gold border, white text, gold labels, dark pill nav
+     with gold active tab. Translucent gradient + inset highlight gives
+     the frosted glass look without heavy backdrop blur on low-end
+     phones (background is a smooth gradient, blur would be invisible). */
+  :root{--pg-gold:#f5a623;--pg-gold2:#ffc95e;--pg-cream:#f7e3cf;
+    --pg-glass:linear-gradient(150deg,rgba(255,190,160,.20),rgba(255,255,255,.07) 45%,rgba(90,0,18,.28));
+    --pg-border:rgba(245,166,35,.75);--pg-dark:rgba(24,2,9,.88)}
+  html{background:#2b000a}
+  body{background:#2b000a;color:#fff;min-height:100dvh}
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(90% 55% at 100% 0%,rgba(224,96,38,.95) 0%,rgba(190,45,32,.55) 38%,transparent 68%),
+      radial-gradient(75% 45% at 0% 100%,rgba(205,74,28,.65) 0%,transparent 62%),
+      radial-gradient(60% 40% at 0% 8%,rgba(175,18,42,.75) 0%,transparent 65%),
+      linear-gradient(155deg,#8f0f24 0%,#5c000f 46%,#2b000a 100%)}
+  body>.wrap{position:relative;z-index:1}
+  .wrap{max-width:760px;padding:16px 16px 24px}
+  #splash{background:linear-gradient(155deg,#8f0f24,#5c000f 50%,#2b000a)}
+  .splash-spin{border-color:rgba(255,255,255,.3);border-top-color:var(--pg-gold)}
+
+  /* Header: logo centred/set on every screen (approved mockups) */
+  header{position:relative;margin:2px 0 10px;text-align:center}
+  body:not(.login-mode) header{display:block;min-height:0}
+  body:not(.login-mode) header .logo{display:block;text-align:center}
+  body:not(.login-mode) header h1{display:none}
+  .headerlogo{width:150px;max-width:44vw;margin:0 auto}
+  body:not(.login-mode) #headSub{color:var(--pg-cream);font-size:15px;font-weight:700;
+    text-align:left;margin-top:12px;padding-right:104px;line-height:1.4;opacity:1}
+  #logoutBtn{position:absolute;top:16px;right:0;background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));
+    color:#4a0000;border:1px solid var(--pg-border);border-radius:999px;padding:8px 16px;
+    font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  body.login-mode header{margin-bottom:26px}
+  body.login-mode .headerlogo{width:272px;max-width:74vw}
+  body.login-mode h1{color:var(--pg-gold2);font-size:19px;font-weight:800;
+    letter-spacing:.24em;text-transform:uppercase;margin-top:20px}
+  body.login-mode #headSub{color:var(--pg-cream);font-size:16px;font-weight:500;margin-top:7px}
+
+  /* Glass surfaces everywhere */
+  .panel,#selectors,#loginView,#deviceBlockedView,#appUpdateSection,.card,.reportcard,
+  .brandcard,.skulist,.tblwrap,.besthero,.mvrphoto,.fp-card{
+    background:var(--pg-glass);border:1px solid var(--pg-border);color:#fff;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 30px rgba(20,0,5,.38)}
+  .panel{border-radius:24px;padding:16px}
+  h2{color:#fff;font-size:29px;font-weight:800;line-height:1.18;margin:16px 2px 8px}
+  h3{color:#fff}
+  .small{color:var(--pg-cream);opacity:1}
+  .err{color:#ffb3b3}.ok{color:#8ff0b3}
+  label{color:var(--pg-gold2);font-weight:700}
+  input,select{background:rgba(20,2,8,.82);color:#fff;border:1px solid rgba(255,255,255,.55);
+    border-radius:18px;padding:13px 15px}
+  input::placeholder{color:rgba(247,227,207,.72)}
+  input:focus,select:focus{outline:3px solid rgba(245,166,35,.5);border-color:var(--pg-gold)}
+  select option{color:#222;background:#fff}
+  button{background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));color:#4a0000;
+    border:1px solid var(--pg-border);border-radius:14px;font-weight:800}
+  button.danger{background:linear-gradient(160deg,#7a0d16,#4a0000);color:#fff}
+  button:disabled{opacity:.55}
+  a{color:var(--pg-gold2)}
+
+  /* Login — approved mockup */
+  #loginView{border-radius:30px;padding:28px 24px 24px}
+  #loginView::before{content:"Welcome Back";display:block;text-align:center;
+    font-size:32px;font-weight:800;line-height:1.15;color:#fff;margin-bottom:20px}
+  #loginView label{font-size:15px;margin:14px 0 7px}
+  #loginView input{border-radius:22px;padding:16px 18px;font-size:16px}
+  #pwdEye{color:var(--pg-cream);background:transparent;border:none}
+  #loginBtn{width:100%;background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));
+    color:#4a0000;border-radius:999px;padding:16px;font-size:17px;font-weight:900;
+    letter-spacing:.14em;text-transform:uppercase;margin-top:20px;
+    box-shadow:0 10px 24px rgba(245,166,35,.35)}
+  #fpBtn{background:rgba(255,255,255,.08);color:#fff;border:1px solid var(--pg-border);border-radius:999px}
+  #loginView .small{color:var(--pg-cream);text-align:center;margin-top:14px}
+  #deviceBlockedView{border-radius:30px;padding:26px 22px}
+  #deviceBlockedView h2{text-align:center}
+  #fpOffer .fp-card{border-radius:26px}
+  #fpOffer .fp-card svg{stroke:var(--pg-gold)}
+  #fpOffer h3{color:#fff}#fpOffer p{color:var(--pg-cream)}
+  #fpOfferYes{background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));color:#4a0000}
+  #fpOfferNo{background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--pg-border)}
+
+  /* Filters */
+  #selectors{border-radius:24px;padding:12px}
+  #selectors label{color:var(--pg-gold2);font-size:11px;letter-spacing:.07em;text-transform:uppercase}
+  #selectors select,#selectors input{background:rgba(20,2,8,.82);color:#fff;
+    border-color:rgba(245,166,35,.55);border-radius:14px;font-weight:700}
+  #locHoursNote{color:var(--pg-cream)}
+
+  /* Home KPI cards — Ach % hero first, rest 2-column glass (mockup) */
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  @media(min-width:640px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .card{border-radius:24px;padding:18px 16px;min-height:104px;text-align:left}
+  .card .l{color:var(--pg-gold2);font-size:13px;font-weight:700;text-transform:none;letter-spacing:0}
+  .card .v{color:#fff;font-size:27px;font-weight:900;line-height:1.2;margin-top:6px}
+  #cards .card:nth-child(3){order:-1;grid-column:1/-1;min-height:150px;padding:22px}
+  #cards .card:nth-child(3) .l{color:var(--pg-gold2);font-size:14px;letter-spacing:.14em;text-transform:uppercase}
+  #cards .card:nth-child(3) .v{color:#fff;font-size:58px;line-height:1.05}
+
+  /* Reports — 3-column glass tiles (mockup); More — full-width rows */
+  .reportcards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .reportcard{align-items:center;text-align:center;min-height:122px;border-radius:24px;
+    padding:18px 6px 14px;gap:10px;color:#fff}
+  .reportcard .ric{width:auto;height:auto;background:transparent!important;color:#fff;margin:0}
+  .reportcard .ric svg{width:36px;height:36px;stroke-width:1.7}
+  .reportcard .rt{color:#fff;font-size:15px;font-weight:800;line-height:1.2}
+  .reportcard .rd{display:none}
+  #moreCards{grid-template-columns:1fr;gap:12px}
+  #moreCards .reportcard{flex-direction:row;align-items:center;text-align:left;
+    min-height:78px;padding:16px 20px;gap:16px;border-radius:24px}
+  #moreCards .reportcard .ric{color:var(--pg-gold2)}
+  #moreCards .reportcard .ric svg{width:30px;height:30px}
+  #moreCards .reportcard .rt{font-size:18px;flex:1 1 auto}
+  #moreCards .reportcard::after{content:"›";color:var(--pg-gold2);font-size:28px;font-weight:700;line-height:1}
+  #appUpdateSection{border-radius:24px;padding:16px;margin-top:22px}
+  #appUpdateSection h2{margin-top:0;font-size:22px}
+
+  /* Tables — glass, gold header, frozen first column stays opaque */
+  .tblwrap{border-radius:20px;overflow-x:auto}
+  table{color:#fff;font-size:13.5px}
+  th{background:rgba(90,0,18,.72);color:var(--pg-gold2);border-bottom:1px solid var(--pg-border)}
+  td{border-bottom:1px solid rgba(245,166,35,.22);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.045)}
+  .tblwrap th:first-child:not([colspan]){background:#4a000d;color:var(--pg-gold2)}
+  .tblwrap td:first-child:not([colspan]){background:#4a000d;color:#fff;
+    box-shadow:2px 0 6px rgba(0,0,0,.4)}
+  .tblwrap.nofreeze th:first-child,.tblwrap.nofreeze td:first-child{position:static;box-shadow:none}
+  #brandTable td.achpct{color:var(--pg-gold2);background:rgba(245,166,35,.14);font-weight:800}
+  .detail-pane h3{color:#fff}
+  details.panel summary{color:#fff;font-weight:800}
+
+  /* Lists: MVR shops, location, route, best DSR rows as glass cards */
+  .loclist{background:transparent;overflow:visible;margin-top:4px}
+  .locrow,.bestrow{background:var(--pg-glass);border:1px solid var(--pg-border);color:#fff;
+    border-radius:22px;padding:16px;margin:0 0 12px;width:100%;text-align:left;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 10px 24px rgba(20,0,5,.32)}
+  .locrow:last-child{border-bottom:1px solid var(--pg-border)}
+  .locrow.selected{border-color:var(--pg-gold);background:linear-gradient(150deg,rgba(245,166,35,.28),rgba(255,255,255,.07))}
+  .locrow .locname b{color:#fff;font-size:17px}
+  .locrow .locname span{color:var(--pg-cream)}
+  .locrow .locwhen{color:var(--pg-cream)}
+  .locdetailhead{color:#fff}
+  .locavatar{border-color:var(--pg-gold)}
+  .badge.crit{background:#fde3e3;color:#b00020}.badge.low{background:#fff0d6;color:#9a5b00}
+  .badge.ok{background:#e2f4e5;color:#177245}
+
+  /* MVR — approved mockup */
+  .mvrcounts{gap:12px}
+  .mvrcounts .card{align-items:center;text-align:center;min-height:104px}
+  .mvrcounts .card .v{order:-1;font-size:38px;margin:0}
+  .mvrcounts .card .l{margin-top:5px;font-size:14px}
+  .mvrsearch input{border-radius:999px;padding:15px 20px}
+  .mvrstatus{background:transparent!important;font-size:15px;padding:0}
+  .mvrstatus.done{color:#5eeaa0}.mvrstatus.pending{color:var(--pg-gold2)}
+  .mvrback{background:rgba(255,255,255,.08);color:#fff;border:1px solid var(--pg-border);border-radius:999px}
+  .mvrcat{background:transparent;color:var(--pg-gold2);letter-spacing:.08em;text-transform:uppercase;padding:14px 4px 6px}
+  .mvrbrand{background:var(--pg-glass);border:1px solid var(--pg-border);border-radius:18px;
+    color:#fff;padding:12px 14px;margin:0 0 9px}
+  .mvrbrand:last-child{border-bottom:1px solid var(--pg-border)}
+  .mvrbrand .bname{color:#fff}
+  .mvryn button{background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--pg-border);border-radius:999px}
+  .mvryn button.sel-yes{background:#177245;color:#fff;border-color:#177245}
+  .mvryn button.sel-no{background:#b00020;color:#fff;border-color:#b00020}
+  .mvrphoto{border-radius:24px}
+  .mvrphoto h3{color:#fff}.mvrphoto .req{color:#ffb3b3}
+  .mvrphotobtns label,.mvrphotobtns button{background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));
+    color:#4a0000;border-radius:999px}
+  .mvrphotobtns button.cancel{background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--pg-border)}
+  .mvrupload{background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));color:#4a0000;
+    border-radius:999px;padding:15px;font-size:16px}
+  .mvrbrandsum{color:var(--pg-cream)}
+  .mvrbrandsum .cat{color:var(--pg-gold2)}
+  .mvrbrandsum .yes{color:#5eeaa0}.mvrbrandsum .no{color:#ffb3b3}
+  .mvrdetail{background:var(--pg-glass);border:1px solid var(--pg-border);border-radius:20px;
+    color:#fff;margin:-4px 0 12px;padding:12px 16px}
+  .mvrdetail .meta{color:var(--pg-cream)}
+  .mvrbrandrow{border-bottom:1px solid rgba(245,166,35,.22)}
+  .mvryes{color:#5eeaa0}.mvrno{color:#ffb3b3}
+  .mvrcountavail{background:rgba(245,166,35,.18);color:var(--pg-gold2)}
+  .mvrexpand{color:var(--pg-gold2)}
+
+  /* Best DSR hero + ranking */
+  .besthero{border-radius:26px}
+  .besthero-heading{border-bottom:1px solid var(--pg-border)}
+  .besthero-score,.besthero-kpi{background:rgba(20,2,8,.55);border:1px solid var(--pg-border);color:#fff}
+  .besthero-score span,.besthero-kpi span{color:var(--pg-gold2)}
+  .besthero-download{background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));color:#4a0000}
+  .bestrank{background:rgba(245,166,35,.2);color:var(--pg-gold2);border:1px solid var(--pg-border)}
+  .bestrow.first .bestrank{background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));color:#4a0000}
+  .bestname b{color:#fff}.bestname span{color:var(--pg-cream)}
+  .bestscore{color:var(--pg-gold2)}
+  .bestdetail{background:var(--pg-glass);border:1px solid var(--pg-border);border-radius:20px;
+    color:#fff;margin:-4px 0 12px}
+  .bestkpi{border-bottom:1px solid rgba(245,166,35,.22)}
+  .bestwhy{color:var(--pg-cream)}
+
+  /* Catalogue */
+  .catchip{background:rgba(255,255,255,.08);color:#fff;border:1px solid var(--pg-border);border-radius:999px}
+  .catchip.on{background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));color:#4a0000}
+  #catSearch{border-radius:999px;padding:14px 20px}
+  .brandcard{border-radius:24px;color:#fff}
+  .brandcard img{background:#fff8ee}
+  .brandcard .bt{color:#fff}.brandcard .bd{color:var(--pg-cream)}
+  .skulist{border-radius:24px}
+  .skulist h3{color:#fff}
+  .skurow{border-top:1px solid rgba(245,166,35,.25)}
+  .skurow .sn{color:#fff}.skurow .sd{color:var(--pg-cream)}
+  .skurow .sp{color:var(--pg-gold2)}
+
+  /* Maps */
+  #liveMap,#routeMap{border:1px solid var(--pg-border);border-radius:22px}
+  .leaflet-popup-content{color:#222}
+
+  /* Skeleton */
+  .sk{background:linear-gradient(100deg,rgba(255,255,255,.12) 40%,rgba(255,201,94,.35) 50%,rgba(255,255,255,.12) 60%);
+    background-size:200% 100%;border:1px solid rgba(245,166,35,.4)}
+
+  /* Bottom nav — dark pill, gold active (approved mockup) */
+  #reportBar{background:var(--pg-dark);border:1px solid var(--pg-border);border-radius:999px;
+    padding:6px;box-shadow:0 16px 38px rgba(10,0,3,.55)}
+  #reportBar .navtab{color:var(--pg-cream);min-height:62px;border-radius:999px;font-weight:700}
+  #reportBar .navtab.active{background:linear-gradient(160deg,var(--pg-gold2),var(--pg-gold));
+    color:#4a0000;box-shadow:0 8px 20px rgba(245,166,35,.4)}
+  body.has-reportbar{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  @media(max-width:430px){
+    .wrap{padding:14px 14px 22px}
+    h2{font-size:26px}
+    .card .v{font-size:24px}
+    #cards .card:nth-child(3) .v{font-size:50px}
+    .reportcard{min-height:112px}
+    .reportcard .rt{font-size:13.5px}
+    #moreCards .reportcard .rt{font-size:17px}
+    body:not(.login-mode) #headSub{padding-right:96px;font-size:14px}
+  }
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+  /* Specificity fixes found in full review */
+  #loginView label{color:var(--pg-gold2)}
+  #catSearch{background:rgba(20,2,8,.82);color:#fff;border:1px solid rgba(245,166,35,.55)}
+  #adminPanel h3,#zeroSection summary{color:#fff}
+  span[style*="color:#800000"]{color:var(--pg-gold2)!important}
+  .small[style*="color:#555"]{color:var(--pg-cream)!important}
+
+  #cards .card:nth-child(3){background:var(--pg-glass);border:1px solid var(--pg-border)}
+  input,select{color-scheme:dark}
 </style>
 </head>
 <body data-report="dashboard">
