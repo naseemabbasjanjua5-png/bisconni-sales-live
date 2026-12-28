@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=45').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=46').catch(function(){});});}</script>
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://vutvdsmuordptjvaybtp.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://vutvdsmuordptjvaybtp.supabase.co wss://vutvdsmuordptjvaybtp.supabase.co; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Bisconni Sales</title>
@@ -648,7 +648,7 @@
 
   <section id="deviceBlockedView" class="panel hidden" style="max-width:460px;margin-left:auto;margin-right:auto;text-align:center">
     <h2>Device Locked</h2>
-    <p>Ye login kisi aur phone par register hai.<br>Is phone se login nahi ho sakta.</p>
+    <p>This login is registered on another phone.<br>You cannot sign in from this phone.</p>
     <p class="small" id="deviceBlockedMsg"></p>
     <button id="askResetBtn" style="width:100%">Ask Admin to Reset Device</button>
     <button id="deviceBlockedBack" type="button" style="width:100%;margin-top:8px">Back to Login</button>
@@ -657,8 +657,8 @@
   <div id="fpOffer" class="hidden" role="dialog" aria-modal="true" aria-labelledby="fpOfferTitle">
     <div class="fp-card">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a3 3 0 0 1 3 3c0 2.5-.5 4.5-1 6"/><path d="M9.5 12.6c.1.5.1 1 .1 1.4 0 3-.4 5-1 7"/><path d="M6.5 10.5A6 6 0 0 1 18 12c0 3-.3 5.2-.8 7.2"/><path d="M4.6 8.2A9 9 0 0 1 21 12c0 2.6-.2 4.8-.6 6.8"/><path d="M3 12a9 9 0 0 1 1-3.9"/><path d="M6 15.5c-.1 2-.4 3.8-.9 5.5"/></svg>
-      <h3 id="fpOfferTitle">Fingerprint login on karen?</h3>
-      <p>Agli dafa app khulte hi fingerprint se seedha dashboard khul jayega, password nahi likhna parega.</p>
+      <h3 id="fpOfferTitle">Turn on fingerprint login?</h3>
+      <p>Next time the app opens, fingerprint will take you straight to the dashboard. You will not need to type your password.</p>
       <div id="fpOfferMsg"></div>
       <div class="fp-actions">
         <button type="button" id="fpOfferNo">Not now</button>
@@ -707,7 +707,7 @@
     </section>
     <section id="cataloguePane" class="hidden">
       <h2>Catalogue</h2>
-      <p class="small">Brand par tap karen — uske saare SKU khul jayenge. December FMO target range.</p>
+      <p class="small">Tap a brand to see all its SKUs. December FMO target range.</p>
       <input id="catSearch" type="search" placeholder="Search brand / SKU…" aria-label="Search catalogue">
       <div class="catchips" id="catChips"></div>
       <div id="catGrid" class="brandgrid"></div>
@@ -723,18 +723,18 @@
       <div class="msg" id="uploadMsg"></div>
       <button id="clearBtn">Reload data from server</button>
       <h3>App Users — Who Is Using the App</h3>
-      <p class="small">One user, one device — Admin, TSM aur DSR sab locked. Reset karne se user agle phone se login kar sakega (wo phone register ho jayega).</p>
+      <p class="small">One user, one device - Admin, TSM and DSR are all locked. After a reset, the user can sign in from the next phone (that phone will be registered).</p>
       <div id="deviceLockBox"><p class="small">Loading…</p></div>
       <button id="deviceLockRefresh" type="button">Refresh app users</button>
     </details>
       <section id="changePwdSection">
         <button id="changePwdToggle" class="more-row" type="button"><span class="ric"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="rt">Change Password</span></button>
         <div id="changePwdForm" class="hidden" style="margin:12px 4px 0">
-          <label class="small" for="newPwd">New password (kam az kam 8 characters)</label>
+          <label class="small" for="newPwd">New password (at least 8 characters)</label>
           <input id="newPwd" type="password" autocomplete="new-password" style="width:100%;margin:6px 0">
-          <label class="small" for="newPwd2">New password dobara likhen</label>
+          <label class="small" for="newPwd2">Type the new password again</label>
           <input id="newPwd2" type="password" autocomplete="new-password" style="width:100%;margin:6px 0">
-          <button id="changePwdBtn" type="button">Password Change Karen</button>
+          <button id="changePwdBtn" type="button">Change Password</button>
           <p class="small" id="changePwdStatus" role="status"></p>
         </div>
       </section>
@@ -787,10 +787,15 @@
     <section id="stockAlertSection" class="hidden"></section>
     <section id="mvrSection" class="hidden"></section>
     <section id="bestDsrSection" class="hidden"></section>
+    <section id="routeCoverageSection" class="hidden"></section>
+    <section id="leaderboardSection" class="hidden"></section>
+    <section id="exportSection" class="hidden"></section>
+    <section id="adminControlSection" class="hidden"></section>
+    <section id="appSettingsSection" class="hidden"></section>
 
     <section id="liveLocationSection" class="hidden">
       <h2>DSR Live Location (Admin Only)</h2>
-      <p class="small">🕘 DSR tracking hours: 9:00 AM – 6:00 PM PKT only. 6 PM ke baad live sharing band ho jati hai — battery bhi bachegi. 🔋</p>
+      <p class="small">🕘 DSR tracking hours: 9:00 AM - 6:00 PM PKT only. Live sharing stops after 6 PM to save battery. 🔋</p>
       <p class="small" id="liveLocNote">Loading locations…</p>
       <div id="liveMap" aria-label="DSR live location map"></div>
       <h3 class="locdetailhead">DSR Detail</h3>
@@ -2458,7 +2463,7 @@ const BEST_DSR_PUBLIC_FALLBACK=[
  {rank:7,dsr:"D0222OB1",name:"Tanveer Hussain",score:59.9,kpi:{ach:57.1,cp:41.0,up:81.7,lppc:4.93,strike:51.0},why:"Rank 7 of 9 in Hafizabad belt."},
  {rank:8,dsr:"D0499OB1",name:"M Nadeem",score:58.2,kpi:{ach:52.9,cp:33.7,up:88.8,lppc:6.64,strike:35.4},why:"Rank 8 of 9 in Hafizabad belt."},
  {rank:9,dsr:"D0052OB5",name:"Tayyab Sultani",score:27.2,kpi:{ach:23.4,cp:14.3,up:41.3,lppc:4.00,strike:5.4},why:"Rank 9 of 9 in Hafizabad belt."}];
-let PUBLIC_BEST_ROWS=null,publicBestFetched=false,publicBestPushedSig="";
+let PUBLIC_BEST_ROWS=null,PUBLIC_BEST_BELTS=null,publicBestFetched=false,publicBestPushedSig="";
 function validPublicBestRows(rows){
   return Array.isArray(rows)&&rows.length>=BEST_DSR_PUBLIC_FALLBACK.length
     &&rows.every(r=>r&&r.dsr&&r.name&&r.kpi&&isFinite(+r.score));
@@ -2467,7 +2472,11 @@ async function fetchPublicBest(){
   if(publicBestFetched||DEMO_MODE||!sb) return; publicBestFetched=true;
   try{
     const {data,error}=await sb.from("best_dsr_public").select("payload,updated_at").eq("id",1).maybeSingle();
-    if(!error&&data&&validPublicBestRows(data.payload)){
+    const belts=data&&data.payload&&!Array.isArray(data.payload)?data.payload.belts:null;
+    if(!error&&belts&&validPublicBestRows(belts.Hafizabad)){
+      PUBLIC_BEST_BELTS=belts;
+      PUBLIC_BEST_ROWS=[...belts.Hafizabad].sort((a,b)=>(a.rank||99)-(b.rank||99)||b.score-a.score);
+    }else if(!error&&data&&validPublicBestRows(data.payload)){
       PUBLIC_BEST_ROWS=[...data.payload].sort((a,b)=>(a.rank||99)-(b.rank||99)||b.score-a.score);
     }else{
       /* Empty/short snapshot (seeded []): ignore it, keep embedded full
@@ -2483,10 +2492,22 @@ function pushPublicBest(rows){
   const payload=rows.map((r,i)=>({rank:i+1,dsr:r.dsr,name:r.name,score:+r.score.toFixed(1),
     kpi:{ach:+r.kpi.ach.toFixed(1),cp:+r.kpi.cp.toFixed(1),up:+r.kpi.up.toFixed(1),
          lppc:+r.kpi.lppc.toFixed(2),strike:+r.kpi.strike.toFixed(1)},why:r.why}));
-  const sig=JSON.stringify(payload);
+  let belts=null;
+  try{ belts={Hafizabad:payload};
+    const dirAll=dsrDirectory(DATA),dayAll=($("daySel")||{}).value||toISODate(new Date());
+    for(const b of LEADERBOARD_BELTS){ if(b.belt==="Hafizabad") continue;
+      belts[b.belt]=leaderboardRowsFor(dirAll,dayAll,b.tsm).map((r,i)=>({rank:i+1,dsr:r.dsr,name:r.name,
+        score:+r.score.toFixed(1),kpi:{ach:+r.kpi.ach.toFixed(1),cp:+r.kpi.cp.toFixed(1),
+        up:+r.kpi.up.toFixed(1),lppc:+r.kpi.lppc.toFixed(2),strike:+r.kpi.strike.toFixed(1)},why:r.why})); }
+    belts["All Area"]=leaderboardRowsFor(dirAll,dayAll,null).map((r,i)=>({rank:i+1,dsr:r.dsr,name:r.name,
+      score:+r.score.toFixed(1),kpi:{ach:+r.kpi.ach.toFixed(1),cp:+r.kpi.cp.toFixed(1),
+      up:+r.kpi.up.toFixed(1),lppc:+r.kpi.lppc.toFixed(2),strike:+r.kpi.strike.toFixed(1)},why:r.why}));
+  }catch(e){ belts=null; }
+  const outPayload=belts?{v:2,belts}:payload;
+  const sig=JSON.stringify(outPayload);
   if(sig===publicBestPushedSig) return;
   publicBestPushedSig=sig;
-  sb.from("best_dsr_public").upsert({id:1,payload,updated_at:new Date().toISOString()})
+  sb.from("best_dsr_public").upsert({id:1,payload:outPayload,updated_at:new Date().toISOString()})
     .then(res=>{ if(res&&res.error&&publicBestPushedSig===sig) publicBestPushedSig=""; },
           ()=>{ if(publicBestPushedSig===sig) publicBestPushedSig=""; });
 }
@@ -2918,6 +2939,8 @@ function renderNewReports(dir,day){
   renderEndStock(dir,day); renderStockAlert(dir,day);
   renderDailyTarget(dir,day); renderWinPlan(dir,day); renderTopZero(dir,day);
   renderVisitTime(dir,day); renderMvr(); renderBestDsr(dir,day);
+  renderRouteCoverage(dir,day); renderLeaderboard(dir,day);
+  renderExportCenter(dir,day);
 }
 
 /* ================= MARKET VISIT REPORT (MVR) =================
@@ -3291,6 +3314,548 @@ function renderMvrView(el){
     }));
 }
 
+
+/* ================= PHASE 3 (English only) =================
+   Route & Coverage, all-belt Leaderboard, Export Center,
+   Admin Control and App Settings. Existing data and role rules
+   only; no new sales figures are created. */
+const LEADERBOARD_BELTS=[
+  {belt:"Hafizabad",tsm:"Naseem Abbas"},
+  {belt:"Samundari",tsm:"Muhammad Sufiyan Ashiq"},
+  {belt:"Shahkot",tsm:"Ali Hassan"},
+  {belt:"Jaranwala",tsm:"Irfan Ul Moqtadar"}];
+let leaderboardBelt="Hafizabad", leaderboardExpanded=new Set();
+function leaderboardRowsFor(dir,day,tsm){
+  const team=tsm?dir.filter(r=>r.tsm===tsm):dir.slice();
+  const cap=v=>Math.max(0,Math.min(100,v||0));
+  const rows=team.map(r=>{
+    const m=computeMetrics(DATA,dir,[r.dsr],day).m;
+    const kpi={ach:m["Ach %"]||0,cp:m["CP %"]||0,up:m["Penetration %"]||0,
+      lppc:m["LPPC"]||0,strike:m["Strike Rate %"]||0};
+    const score=35*cap(kpi.ach)/100+25*cap(kpi.cp)/100+20*cap(kpi.up)/100
+      +10*Math.min(kpi.lppc,6)/6+10*cap(kpi.strike)/100;
+    return {dsr:r.dsr,name:r.name,tsm:r.tsm,kpi,score};
+  }).sort((a,b)=>b.score-a.score||alphaCmp(a.name,b.name));
+  const best={};
+  ["ach","cp","up","lppc","strike"].forEach(k=>{
+    best[k]=rows.reduce((a,r)=>Math.max(a,r.kpi[k]),0); });
+  const beltName=tsm?townForTsm(tsm):"All Area";
+  rows.forEach((r,i)=>{
+    r.rank=i+1;
+    const labels={ach:"Ach",cp:"CP",up:"UP",lppc:"LPPC",strike:"Strike"};
+    const tops=Object.keys(labels).filter(k=>rows.length>1&&r.kpi[k]>=best[k]-1e-9)
+      .map(k=>labels[k]+" "+(k==="lppc"?fmt(r.kpi[k],2):fmt(r.kpi[k],1)+"%"));
+    r.why=tops.length?"Best in belt: "+tops.join(", ")+"."
+      :"Rank "+r.rank+" of "+rows.length+" in "+beltName+".";
+  });
+  return rows;
+}
+function leaderboardRows(dir,day,belt){
+  if(DEMO_MODE) return leaderboardRowsFor(dir,day,null);
+  const adminFull=!!(user&&user.admin);
+  if(adminFull){
+    const tsm=belt==="All Area"?null:(LEADERBOARD_BELTS.find(b=>b.belt===belt)||{}).tsm;
+    return leaderboardRowsFor(dir,day,tsm);
+  }
+  if(PUBLIC_BEST_BELTS&&validPublicBestRows(PUBLIC_BEST_BELTS[belt]))
+    return [...PUBLIC_BEST_BELTS[belt]].sort((a,b)=>(a.rank||99)-(b.rank||99)||b.score-a.score);
+  if(belt==="Hafizabad")
+    return validPublicBestRows(PUBLIC_BEST_ROWS)?PUBLIC_BEST_ROWS:BEST_DSR_PUBLIC_FALLBACK;
+  return null; /* snapshot for this belt is not published yet */
+}
+function renderLeaderboard(dir,day){
+  const el=$("leaderboardSection"); if(!el||!user) return;
+  const belts=[...LEADERBOARD_BELTS.map(b=>b.belt),"All Area"];
+  if(!belts.includes(leaderboardBelt)) leaderboardBelt="Hafizabad";
+  const rows=leaderboardRows(dir,day,leaderboardBelt);
+  let html="<h2>Leaderboard - December</h2>"
+    +'<p class="small">Ranking 1 to down, % only. Tap a DSR name for KPI detail. '
+    +"Score: Ach 35 + CP 25 + UP 20 + LPPC 10 + Strike 10.</p>"
+    +'<div class="catchips">'+belts.map(b=>'<button type="button" class="catchip'
+      +(b===leaderboardBelt?" on":"")+'" data-lb-belt="'+esc(b)+'">'+esc(b)+"</button>").join("")+"</div>";
+  if(!rows||!rows.length){
+    html+='<p class="small">The '+esc(leaderboardBelt)
+      +" ranking snapshot is being updated. Please check again after the next daily update.</p>";
+  }else{
+    const top=rows[0];
+    html+='<div class="besthero"><div class="besthero-heading"><img class="besthero-logo" src="'
+      +BISCONNI_LOGO+'" alt="Bisconni"><div class="besthero-fmo">Best DSR FMO December-26</div>'
+      +'<div class="besthero-trader">'+esc(leaderboardBelt)+"</div></div>"
+      +'<div class="besthero-main"><div class="besthero-info">'
+      +'<div class="besthero-rank">RANK #1</div>'
+      +'<div class="besthero-title">Current Best<br>Achiever</div>'
+      +'<div class="besthero-name">'+esc(top.name)+"</div>"
+      +'<div class="besthero-score"><span>SCORE</span><b>'+fmt(top.score,1)+"</b></div>"
+      +'<div class="besthero-kpis">'
+      +'<div class="besthero-kpi"><span>Ach</span><b>'+fmt(top.kpi.ach,1)+"%</b></div>"
+      +'<div class="besthero-kpi"><span>CP</span><b>'+fmt(top.kpi.cp,1)+"%</b></div>"
+      +'<div class="besthero-kpi"><span>UP</span><b>'+fmt(top.kpi.up,1)+"%</b></div>"
+      +'<div class="besthero-kpi"><span>LPPC</span><b>'+fmt(top.kpi.lppc,2)+"</b></div>"
+      +"</div>"
+      +(DSR_PHOTOS[top.dsr]
+        ?'<button type="button" class="besthero-download" id="lbHeroDownload">Download Picture</button>'
+         +'<div class="besthero-dlstatus" id="lbHeroDlStatus" role="status"></div>'
+        :"")
+      +"</div>"
+      +(DSR_PHOTOS[top.dsr]
+        ?'<div class="besthero-photo"><img src="'+DSR_PHOTOS[top.dsr]+'" alt="'+esc(top.name)+'"></div>'
+        :'<div class="besthero-photo"><div style="font-size:110px;font-weight:900;color:#d4af37">'
+         +esc((top.name||"?").charAt(0))+"</div></div>")
+      +"</div></div>"
+      +'<div class="loclist">'+rows.map(r=>{
+        const open=leaderboardExpanded.has(r.dsr);
+        const kpiRow=(label,val)=>'<div class="bestkpi"><span>'+label+"</span><b>"+val+"</b></div>";
+        return '<button type="button" class="bestrow'+(r.rank===1?" first":"")
+          +'" data-lb-expand="'+esc(r.dsr)+'" aria-expanded="'+open+'">'
+          +'<span class="bestrank">'+r.rank+"</span>"
+          +'<span class="bestname"><b>'+esc(r.name)+"</b><span>Ach "
+          +fmt(r.kpi.ach,1)+"%</span></span>"
+          +'<span class="bestscore">'+fmt(r.score,1)+"</span>"
+          +'<span class="mvrexpand">'+(open?"▾":"▸")+"</span></button>"
+          +(open?'<div class="bestdetail">'
+            +kpiRow("Ach %",fmt(r.kpi.ach,1)+"%")
+            +kpiRow("CP %",fmt(r.kpi.cp,1)+"%")
+            +kpiRow("UP %",fmt(r.kpi.up,1)+"%")
+            +kpiRow("LPPC",fmt(r.kpi.lppc,2))
+            +kpiRow("Strike %",fmt(r.kpi.strike,1)+"%")
+            +kpiRow("Score",fmt(r.score,1)+" / 100")
+            +'<div class="bestwhy">'+esc(r.why||"")+"</div></div>":"");
+      }).join("")+"</div>";
+  }
+  el.innerHTML=html;
+  el.querySelectorAll("[data-lb-belt]").forEach(b=>b.addEventListener("click",()=>{
+    leaderboardBelt=b.dataset.lbBelt; renderLeaderboard(dsrDirectory(DATA),day); }));
+  el.querySelectorAll("[data-lb-expand]").forEach(btn=>btn.addEventListener("click",()=>{
+    const k=btn.dataset.lbExpand;
+    if(leaderboardExpanded.has(k)) leaderboardExpanded.delete(k);
+    else leaderboardExpanded.add(k);
+    renderLeaderboard(dsrDirectory(DATA),day); }));
+  const dl=$("lbHeroDownload");
+  if(dl&&rows&&rows.length) dl.addEventListener("click",()=>{
+    const st=$("lbHeroDlStatus"); if(st) st.id="bestHeroDlStatus";
+    downloadBestHeroPicture(rows[0],leaderboardBelt+" Belt",day); });
+}
+
+/* ---- Route & Coverage: Planned = today's booking section,
+   Visited = MVR uploaded today for that shop. ---- */
+let routeCovRows=null, routeCovKey="", routeCovSearch="", routeCovErr="";
+async function loadRouteCoverage(){
+  if(!user) return;
+  const day=toISODate(new Date());
+  const key=(DEMO_MODE?"demo":user.username)+"|"+day;
+  if(routeCovRows&&routeCovKey===key){ renderRouteCoverage(dsrDirectory(DATA),day); return; }
+  if(DEMO_MODE){ routeCovRows=mvrDemoRows(day); routeCovKey=key; routeCovErr="";
+    renderRouteCoverage(dsrDirectory(DATA),day); return; }
+  if(!sb) return;
+  renderRouteCoverage(dsrDirectory(DATA),day);
+  let q=sb.from("mvr_visits").select("dsr_code,shop_code,shop_name,town,pjp,visit_date,created_at")
+    .eq("visit_date",day);
+  if(user.role==="dsr") q=q.eq("dsr_code",user.dsr_code||user.id);
+  const {data,error}=await q.order("created_at",{ascending:false}).limit(3000);
+  if(error){ routeCovRows=[]; routeCovErr="Visit data could not be loaded: "+error.message; }
+  else{ routeCovRows=data||[]; routeCovErr=""; }
+  routeCovKey=key;
+  renderRouteCoverage(dsrDirectory(DATA),day);
+}
+function routeCoverageData(dir){
+  const day=toISODate(new Date());
+  const codes=selectedCodes();
+  const visited=new Set((routeCovRows||[]).filter(r=>r.visit_date===day)
+    .map(r=>r.dsr_code+"|"+r.shop_code));
+  const perDsr=[], shops=[];
+  for(const code of codes){
+    const sec=todaySection(DATA,[code],day);
+    const planned=sortShopRows([...sec.seen.values()]);
+    let done=0;
+    planned.forEach(sh=>{
+      const isDone=visited.has(code+"|"+sh[2]);
+      if(isDone) done++;
+      shops.push({dsr:code,dsrName:sh[1]||code,shop:sh,status:isDone?"Done":"Pending"});
+    });
+    perDsr.push({code,name:(dir.find(r=>r.dsr===code)||{}).name||code,
+      planned:planned.length,visited:done,pending:planned.length-done,
+      coverage:planned.length?done/planned.length*100:0});
+  }
+  return {day,perDsr,shops};
+}
+function renderRouteCoverage(dir,day){
+  const el=$("routeCoverageSection"); if(!el||!user) return;
+  const {day:today,perDsr,shops}=routeCoverageData(dir);
+  const planned=perDsr.reduce((a,r)=>a+r.planned,0);
+  const visited=perDsr.reduce((a,r)=>a+r.visited,0);
+  const coverage=planned?visited/planned*100:0;
+  const isFriday=weekdayOf(today)===5;
+  const q=routeCovSearch.trim().toLowerCase();
+  const shown=shops.filter(x=>!q
+    ||String(x.shop[3]||"").toLowerCase().includes(q)
+    ||String(x.dsrName||"").toLowerCase().includes(q)
+    ||String(x.shop[6]||"").toLowerCase().includes(q)
+    ||x.status.toLowerCase()===q).slice(0,500);
+  el.innerHTML="<h2>Route &amp; Coverage</h2>"
+    +'<p class="small">'+esc(weekdayName(today))+" "+esc(today)
+    +" - Planned = today's booking section shops. Visited = MVR uploaded today."
+    +(isFriday?" Friday is the weekly off day.":"")+"</p>"
+    +(routeCovErr?'<div class="msg err">'+esc(routeCovErr)+"</div>":"")
+    +'<div class="grid">'
+    +'<div class="card"><div class="l">Planned Shops</div><div class="v">'+fmt(planned,0)+"</div></div>"
+    +'<div class="card"><div class="l">Visited (MVR Done)</div><div class="v">'+fmt(visited,0)+"</div></div>"
+    +'<div class="card"><div class="l">Pending Shops</div><div class="v">'+fmt(planned-visited,0)+"</div></div>"
+    +'<div class="card"><div class="l">Coverage %</div><div class="v">'+fmt(coverage,1)+"%</div></div>"
+    +"</div>"
+    +'<div class="tblwrap"><table><tr><th>DSR</th><th>Planned</th><th>Visited</th>'
+    +"<th>Pending</th><th>Coverage %</th></tr>"
+    +(perDsr.length?perDsr.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+fmt(r.planned,0)
+      +"</td><td>"+fmt(r.visited,0)+"</td><td>"+fmt(r.pending,0)+"</td><td><b>"
+      +fmt(r.coverage,1)+"%</b></td></tr>").join("")
+      :'<tr><td colspan="5">No DSR in this selection.</td></tr>')
+    +"</table></div>"
+    +'<div class="mvrsearch"><input id="routeCovSearch" type="search" '
+    +'placeholder="Search shop, DSR, town, Done or Pending" value="'+esc(routeCovSearch)+'"></div>'
+    +'<p class="small">Showing '+fmt(shown.length,0)+" of "+fmt(shops.length,0)+" planned shops.</p>"
+    +'<div class="loclist">'
+    +(shown.length?shown.map(x=>'<div class="locrow"><span class="locname"><b>'
+      +esc(x.shop[3]||x.shop[2])+"</b><span>"+esc(x.dsrName)+" - "
+      +esc(titleTown(x.shop[6]||""))+" - "+esc(x.shop[4]||"")+"</span></span>"
+      +'<span class="mvrcountavail">'+esc(x.status)+"</span></div>").join("")
+      :'<p class="small">No planned shops for this selection today.</p>')
+    +"</div>";
+  const search=$("routeCovSearch");
+  if(search) search.addEventListener("input",()=>{
+    routeCovSearch=search.value; renderRouteCoverage(dir,day);
+    const s2=$("routeCovSearch"); s2.focus();
+    s2.setSelectionRange(s2.value.length,s2.value.length); });
+}
+
+/* ---- Export Center: same role-scoped data as the screen. ---- */
+let exportType="dsr", exportMsg="";
+function exportRows(dir,day){
+  const codes=selectedCodes();
+  const round=(v,d)=>Math.round((+v||0)*Math.pow(10,d))/Math.pow(10,d);
+  if(exportType==="dsr"||exportType==="tsm"){
+    const groups=exportType==="dsr"
+      ?dir.filter(r=>codes.includes(r.dsr)).map(r=>({name:r.name,tsm:r.tsm,codes:[r.dsr]}))
+      :[...new Set(dir.filter(r=>codes.includes(r.dsr)).map(r=>r.tsm))].map(t=>({
+          name:t,tsm:t,codes:dir.filter(r=>codes.includes(r.dsr)&&r.tsm===t).map(r=>r.dsr)}));
+    return {title:exportType==="dsr"?"DSR-wise":"TSM-wise",
+      head:[exportType==="dsr"?"DSR":"TSM","Team","Target CTN","Ach CTN","Ach %",
+        "Universe","Prod MTD","Zero Purchase MTD","CP %","LPPC","Strike %"],
+      rows:groups.map(g=>{ const m=computeMetrics(DATA,dir,g.codes,day).m;
+        return [g.name,g.tsm,round(m["Target CTN"],2),round(m["Ach CTN"],2),
+          round(m["Ach %"],1),m["Universe"]||0,m["Prod MTD"]||0,
+          m["Zero Purchase MTD"]||0,round(m["CP %"],1),round(m["LPPC"],2),
+          round(m["Strike Rate %"],1)]; })};
+  }
+  if(exportType==="brand"){
+    const {brandRows}=computeMetrics(DATA,dir,codes,day);
+    return {title:"Brand-wise",
+      head:["Brand","Target CTN","Ach CTN","Remaining CTN","Ach %","Universe","Prod Shops"],
+      rows:brandRows.map(b=>[b.brand,round(b.target,2),round(b.ach,2),round(b.rem,2),
+        b.target?round(b.ach/b.target*100,1):0,b.universe||0,b.prod||0])};
+  }
+  if(exportType==="zero"){
+    const {zero}=computeMetrics(DATA,dir,codes,day);
+    const list=(zero&&zero.zero)||zero||[];
+    return {title:"Zero Purchase MTD",
+      head:["Shop Name","Code","PJP","Channel","Town","DSR"],
+      rows:(Array.isArray(list)?list:[]).map(r=>[r[3],r[2],r[4],r[5],r[6],r[1]])};
+  }
+  if(exportType==="stock"){
+    const {rows}=stockAlertRows(dir,day);
+    return {title:"Stock Alert",
+      head:["Brand","Town","Distributor","Opening CTN","Receiving CTN","Total Stock CTN",
+        "Secondary Sale CTN","Closing Stock CTN","Shortage CTN","Cover Days"],
+      rows:rows.map(r=>[r.brand,r.town,r.dist,round(r.opening,2),round(r.receiving,2),
+        round(r.total,2),round(r.sold,2),round(r.closing,2),round(r.shortage,2),
+        r.cover==null?"":round(r.cover,1)])};
+  }
+  if(exportType==="route"){
+    const {perDsr,shops}=routeCoverageData(dir);
+    return {title:"Route Coverage",
+      head:["DSR","Planned","Visited","Pending","Coverage %"],
+      rows:perDsr.map(r=>[r.name,r.planned,r.visited,r.pending,round(r.coverage,1)]),
+      extra:{head:["Shop Name","Code","Town","Route","DSR","Status"],
+        rows:shops.map(x=>[x.shop[3],x.shop[2],x.shop[6],x.shop[4],x.dsrName,x.status])}};
+  }
+  const rows=leaderboardRows(dir,day,leaderboardBelt)||[];
+  return {title:"Leaderboard - "+leaderboardBelt,
+    head:["Rank","DSR","Score","Ach %","CP %","UP %","LPPC","Strike %"],
+    rows:rows.map(r=>[r.rank,r.name,round(r.score,1),round(r.kpi.ach,1),
+      round(r.kpi.cp,1),round(r.kpi.up,1),round(r.kpi.lppc,2),round(r.kpi.strike,1)])};
+}
+function renderExportCenter(dir,day){
+  const el=$("exportSection"); if(!el||!user) return;
+  const types=[["dsr","DSR-wise"],["tsm","TSM-wise"],["brand","Brand-wise"],
+    ["zero","Zero Purchase"],["stock","Stock Alert"],["route","Route Coverage"],
+    ["leaderboard","Leaderboard"]];
+  const scope=user.admin?"All data":user.role==="tsm"?"Your team only":"Your data only";
+  el.innerHTML="<h2>Export Center</h2>"
+    +'<p class="small">Export uses the same selection and role scope as the screen ('
+    +esc(scope)+"). Data up to "+esc(day)+".</p>"
+    +'<div class="catchips">'+types.map(([k,label])=>'<button type="button" class="catchip'
+      +(k===exportType?" on":"")+'" data-export-type="'+k+'">'+label+"</button>").join("")+"</div>"
+    +'<div class="row" style="margin:12px 0">'
+    +'<div style="flex:0 0 auto"><button type="button" id="exportExcel">Download Excel</button></div>'
+    +'<div style="flex:0 0 auto"><button type="button" id="exportPdf">Print / PDF</button></div>'
+    +'<div style="flex:0 0 auto"><button type="button" id="exportPicture">Download Picture</button></div>'
+    +"</div>"
+    +(exportMsg?'<p class="small" role="status">'+esc(exportMsg)+"</p>":"")
+    +'<div id="exportPreview"></div>';
+  const data=exportRows(dir,day);
+  const prev=$("exportPreview");
+  prev.innerHTML='<p class="small"><b>'+esc(data.title)+"</b> - "
+    +fmt(data.rows.length,0)+" row(s). Preview shows the first 20 rows.</p>"
+    +'<div class="tblwrap"><table><tr>'+data.head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"
+    +(data.rows.length?data.rows.slice(0,20).map(r=>"<tr>"
+      +r.map(v=>"<td>"+esc(v==null?"":v)+"</td>").join("")+"</tr>").join("")
+      :'<tr><td colspan="'+data.head.length+'">No data for this selection.</td></tr>')
+    +"</table></div>";
+  el.querySelectorAll("[data-export-type]").forEach(b=>b.addEventListener("click",()=>{
+    exportType=b.dataset.exportType; exportMsg=""; renderExportCenter(dir,day); }));
+  $("exportExcel").addEventListener("click",()=>downloadExportExcel(dir,day));
+  $("exportPdf").addEventListener("click",()=>printExport(dir,day));
+  $("exportPicture").addEventListener("click",()=>downloadExportPicture(dir,day));
+}
+function exportFileBase(day){
+  return "Bisconni_"+exportType+"_"+day.slice(0,7);
+}
+function downloadBlob(blob,name){
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),8000);
+}
+function downloadExportExcel(dir,day){
+  const data=exportRows(dir,day);
+  try{
+    if(typeof XLSX!=="undefined"){
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,
+        XLSX.utils.aoa_to_sheet([data.head,...data.rows]),data.title.slice(0,31));
+      if(data.extra) XLSX.utils.book_append_sheet(wb,
+        XLSX.utils.aoa_to_sheet([data.extra.head,...data.extra.rows]),"Shops");
+      XLSX.writeFile(wb,exportFileBase(day)+".xlsx");
+      exportMsg="Excel download started. Check your Downloads folder.";
+    }else{
+      const csv=[data.head,...data.rows].map(r=>r.map(v=>
+        '"'+String(v==null?"":v).replace(/"/g,'""')+'"').join(",")).join("\n");
+      downloadBlob(new Blob([csv],{type:"text/csv"}),exportFileBase(day)+".csv");
+      exportMsg="CSV download started. Check your Downloads folder.";
+    }
+  }catch(e){ exportMsg="Export failed: "+(e&&e.message?e.message:"please try again."); }
+  renderExportCenter(dir,day);
+}
+function printExport(dir,day){
+  const data=exportRows(dir,day);
+  const w=window.open("","_blank");
+  if(!w){ exportMsg="Print window was blocked. Please allow pop-ups and try again.";
+    renderExportCenter(dir,day); return; }
+  const table=(head,rows)=>"<table><tr>"+head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"
+    +rows.map(r=>"<tr>"+r.map(v=>"<td>"+esc(v==null?"":v)+"</td>").join("")+"</tr>").join("")
+    +"</table>";
+  w.document.write("<html><head><title>Bisconni Sales - "+esc(data.title)+"</title>"
+    +"<style>body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}"
+    +"th,td{border:1px solid #999;padding:5px 7px;font-size:12px;text-align:left}"
+    +"th{background:#800000;color:#fff}</style></head><body>"
+    +"<h2>Bisconni Sales - "+esc(data.title)+"</h2><p>Data up to "+esc(day)+"</p>"
+    +table(data.head,data.rows)
+    +(data.extra?"<h3>Shops</h3>"+table(data.extra.head,data.extra.rows):"")
+    +"</body></html>");
+  w.document.close(); w.focus();
+  setTimeout(()=>{ try{w.print();}catch(e){} },300);
+  exportMsg="Print view opened. Choose Save as PDF in the print options.";
+  renderExportCenter(dir,day);
+}
+async function downloadExportPicture(dir,day){
+  const data=exportRows(dir,day);
+  const rows=data.rows.slice(0,18);
+  const W=1080,H=220+rows.length*52+90,cv=document.createElement("canvas");
+  cv.width=W; cv.height=H;
+  const x=cv.getContext("2d");
+  x.fillStyle="#5c0000"; x.fillRect(0,0,W,H);
+  x.fillStyle="#f2c94c"; x.font="900 40px Arial,sans-serif";
+  x.fillText("Bisconni Sales",48,64);
+  x.fillStyle="#ffffff"; x.font="800 34px Arial,sans-serif";
+  x.fillText(data.title+" - "+day,48,116);
+  x.font="24px Arial,sans-serif"; x.fillStyle="#f7e8d0";
+  x.fillText(data.head.slice(0,5).join("  |  "),48,166);
+  rows.forEach((r,i)=>{
+    const y=220+i*52;
+    x.fillStyle=i%2?"rgba(255,255,255,.08)":"rgba(255,255,255,.16)";
+    x.fillRect(36,y-34,W-72,46);
+    x.fillStyle="#ffffff"; x.font="26px Arial,sans-serif";
+    x.fillText(r.slice(0,5).map(v=>String(v==null?"":v)).join("  |  ").slice(0,72),48,y);
+  });
+  x.fillStyle="#f7e8d0"; x.font="24px Arial,sans-serif";
+  x.fillText("Full detail is available in the Excel export.",48,H-36);
+  const blob=await new Promise(res=>cv.toBlob(res,"image/png"));
+  if(!blob){ exportMsg="Picture could not be created. Please try again.";
+    renderExportCenter(dir,day); return; }
+  const name=exportFileBase(day)+".png";
+  let file=null; try{ file=new File([blob],name,{type:"image/png"}); }catch(e){}
+  const route=chooseSaveRoute(window,file?[file]:[]);
+  try{
+    if(route==="bridge"){
+      window.AndroidBridge.saveImage(await blobToBase64(blob),name);
+      exportMsg="Picture saved to gallery.";
+    }else if(route==="share"&&file){
+      await navigator.share({files:[file],title:"Bisconni Sales - "+data.title});
+      exportMsg="Picture shared.";
+    }else{
+      downloadBlob(blob,name);
+      exportMsg="Picture download started. Check Downloads / gallery.";
+    }
+  }catch(e){ downloadBlob(blob,name);
+    exportMsg="Picture download started. Check Downloads / gallery."; }
+  renderExportCenter(dir,day);
+}
+
+/* ---- App Settings: saved on this device and, when the server
+   settings table is ready, shared for every login. ---- */
+const SETTINGS_KEY="bisconniAppSettings";
+function appSettings(){
+  const def={trackStart:9,trackEnd:18,weeklyOff:"Friday",
+    weights:"Ach 35, CP 25, UP 20, LPPC 10, Strike 10",
+    bestBelt:"Hafizabad",exportDefault:"Excel"};
+  try{ return Object.assign(def,JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")); }
+  catch(e){ return def; }
+}
+function hourLabel(h){
+  h=((+h||0)%24+24)%24;
+  const ap=h<12?"AM":"PM",hh=h%12===0?12:h%12;
+  return hh+":00 "+ap;
+}
+let settingsMsg="";
+function renderAppSettings(){
+  const el=$("appSettingsSection"); if(!el||!user) return;
+  if(!(user.admin&&!DEMO_MODE)){
+    el.innerHTML="<h2>App Settings</h2><p class=\"small\">Admin only.</p>"; return; }
+  const st=appSettings();
+  const hourOpts=sel=>Array.from({length:24},(_,h)=>
+    '<option value="'+h+'"'+(h===+sel?" selected":"")+">"+hourLabel(h)+"</option>").join("");
+  el.innerHTML="<h2>App Settings</h2>"
+    +'<p class="small">Tracking time applies in this app immediately. '
+    +"The installed APK background service will follow a changed time from the next APK update.</p>"
+    +'<div class="row"><div><label for="setTrackStart">Tracking start (PKT)</label>'
+    +'<select id="setTrackStart">'+hourOpts(st.trackStart)+"</select></div>"
+    +'<div><label for="setTrackEnd">Tracking end (PKT)</label>'
+    +'<select id="setTrackEnd">'+hourOpts(st.trackEnd)+"</select></div></div>"
+    +'<div class="row"><div><label for="setWeeklyOff">Weekly off day</label>'
+    +'<select id="setWeeklyOff">'
+    +["Friday","Saturday","Sunday"].map(d=>'<option'+(d===st.weeklyOff?" selected":"")+">"+d+"</option>").join("")
+    +"</select></div>"
+    +'<div><label for="setBestBelt">Best DSR belt</label><select id="setBestBelt">'
+    +LEADERBOARD_BELTS.map(b=>'<option'+(b.belt===st.bestBelt?" selected":"")+">"+b.belt+"</option>").join("")
+    +"</select></div></div>"
+    +'<div class="row"><div><label for="setExportDefault">Default export</label>'
+    +'<select id="setExportDefault">'
+    +["Excel","PDF","Picture"].map(d=>'<option'+(d===st.exportDefault?" selected":"")+">"+d+"</option>").join("")
+    +"</select></div></div>"
+    +'<p class="small">Leaderboard score weights: '+esc(st.weights)
+    +". Weights are locked for December so the ranking stays fair.</p>"
+    +'<button type="button" id="settingsSave">Save Settings</button>'
+    +(settingsMsg?'<p class="small" role="status">'+esc(settingsMsg)+"</p>":"");
+  $("settingsSave").addEventListener("click",async()=>{
+    const next={trackStart:+$("setTrackStart").value,trackEnd:+$("setTrackEnd").value,
+      weeklyOff:$("setWeeklyOff").value,bestBelt:$("setBestBelt").value,
+      exportDefault:$("setExportDefault").value,weights:st.weights};
+    if(next.trackEnd<=next.trackStart){
+      settingsMsg="Tracking end must be after tracking start."; renderAppSettings(); return; }
+    try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(next)); }catch(e){}
+    settingsMsg="Settings saved on this device.";
+    if(sb&&!DEMO_MODE){
+      try{
+        const {error}=await sb.from("app_settings")
+          .upsert({id:1,settings:next,updated_at:new Date().toISOString()});
+        settingsMsg=error
+          ?"Settings saved on this device. Server settings table is not ready yet."
+          :"Settings saved for every login.";
+      }catch(e){
+        settingsMsg="Settings saved on this device. Server settings table is not ready yet.";
+      }
+    }
+    updateLocHoursNote();
+    renderAppSettings();
+  });
+}
+async function loadAppSettings(){
+  if(DEMO_MODE||!sb) return;
+  try{
+    const {data,error}=await sb.from("app_settings").select("settings").eq("id",1).maybeSingle();
+    if(!error&&data&&data.settings){
+      localStorage.setItem(SETTINGS_KEY,JSON.stringify(data.settings));
+      updateLocHoursNote();
+    }
+  }catch(e){}
+}
+
+/* ---- Admin Control: users, roles, territory mapping, audit.
+   Assign/active changes write to profiles when Admin rights allow;
+   every attempt reports its real result. ---- */
+let adminControlMsg="";
+async function loadAdminControl(){
+  const el=$("adminControlSection"); if(!el||!user) return;
+  if(!(user.admin&&!DEMO_MODE)){
+    el.innerHTML="<h2>Admin Control</h2><p class=\"small\">Admin only.</p>"; return; }
+  el.innerHTML="<h2>Admin Control</h2><p class=\"small\">Loading...</p>";
+  const [prof,act]=await Promise.all([
+    sb.from("profiles").select("*").order("role").order("display_name"),
+    sb.from("app_activity").select("*").order("last_seen",{ascending:false}).limit(50)]);
+  if(prof.error){
+    el.innerHTML="<h2>Admin Control</h2><p class=\"small\">"
+      +esc(prof.error.message)+"</p>"; return; }
+  const users=prof.data||[];
+  const counts={admin:0,tsm:0,dsr:0};
+  users.forEach(p=>{ if(counts[p.role]!=null) counts[p.role]++; });
+  const tsmNames=TSM_ORDER.slice();
+  const fmtT=v=>v?new Date(v).toLocaleString("en-GB",
+    {timeZone:"Asia/Karachi",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"-";
+  let html="<h2>Admin Control</h2>"
+    +'<p class="small">Admin '+counts.admin+" - TSM "+counts.tsm+" - DSR "+counts.dsr
+    +". New logins are created by the Admin in Supabase; this screen manages assignment and status.</p>"
+    +(adminControlMsg?'<p class="small" role="status">'+esc(adminControlMsg)+"</p>":"")
+    +"<h3>Assign DSR to TSM</h3>"
+    +'<div class="tblwrap"><table><tr><th>DSR</th><th>Code</th><th>Current TSM</th><th>Assign</th></tr>'
+    +users.filter(p=>p.role==="dsr").map(p=>"<tr><td>"+esc(p.display_name||p.username)
+      +"</td><td>"+esc(p.dsr_code||"-")+"</td><td>"+esc(p.tsm||"-")+"</td>"
+      +'<td><select data-assign-dsr="'+esc(p.user_id)+'">'
+      +tsmNames.map(t=>'<option value="'+esc(t)+'"'+(t===p.tsm?" selected":"")+">"
+        +esc(t)+"</option>").join("")
+      +"</select></td></tr>").join("")
+    +"</table></div>"
+    +"<h3>Territory and Distributor Mapping</h3>"
+    +'<div class="tblwrap"><table><tr><th>Town</th><th>Distributor</th></tr>'
+    +Object.entries(DISTRIBUTOR_TOWNS).map(([code,town])=>"<tr><td>"+esc(town)
+      +"</td><td>"+esc(DISTRIBUTOR_NAMES[code]||("-"))+"</td></tr>").join("")
+    +"</table></div>"
+    +"<h3>Recent App Activity (Audit)</h3>"
+    +'<div class="tblwrap"><table><tr><th>User</th><th>Logins</th><th>Last Seen</th><th>Device</th></tr>'
+    +((act.data||[]).length?(act.data||[]).map(a=>"<tr><td>"+esc(a.username||"-")
+      +"</td><td>"+esc(a.login_count==null?"-":a.login_count)+"</td><td>"+fmtT(a.last_seen)
+      +"</td><td>"+esc(((a.platform||"")+" "+(a.device_label||"")).trim()||"-")+"</td></tr>").join("")
+      :'<tr><td colspan="4">No activity recorded yet.</td></tr>')
+    +"</table></div>";
+  el.innerHTML=html;
+  el.querySelectorAll("[data-assign-dsr]").forEach(sel=>{
+    sel.dataset.current=sel.value;
+    sel.addEventListener("change",async()=>{
+      const uid=sel.dataset.assignDsr,next=sel.value,prev=sel.dataset.current;
+      if(next===prev) return;
+      if(!confirm("Assign this DSR to "+next+"?")){
+        sel.value=prev; return; }
+      sel.disabled=true;
+      const {error}=await sb.from("profiles").update({tsm:next}).eq("user_id",uid);
+      if(error){
+        adminControlMsg="Assignment could not be saved: "+error.message;
+        sel.value=prev;
+      }else{
+        adminControlMsg="Assignment saved. The DSR will see the new team scope at next sign-in.";
+        sel.dataset.current=next;
+      }
+      sel.disabled=false;
+      loadAdminControl();
+    });
+  });
+}
+
 /* ================= REPORT BOTTOM BAR (tab-lock) =================
    Fixed bottom chips; selecting a chip locks the page to ONLY that
    report (other sections hidden, scroll stays within the selected
@@ -3302,7 +3867,10 @@ const REPORT_PANES={dashboard:"dashPane",brand:"brandPane",zero:"zeroSection",
   route:"routeSection",dailyTarget:"dailyTargetSection",
   topZero:"topZeroSection",visitTime:"visitTimeSection",
   stockAlert:"stockAlertSection",plan:"planSection",mvr:"mvrSection",bestDsr:"bestDsrSection",
-  reports:"reportsPane",more:"morePane",catalogue:"cataloguePane"};
+  reports:"reportsPane",more:"morePane",catalogue:"cataloguePane",
+  routeCoverage:"routeCoverageSection",leaderboard:"leaderboardSection",
+  exportCenter:"exportSection",adminControl:"adminControlSection",
+  appSettings:"appSettingsSection"};
 const DETAIL_PANES={tsm:"tsmDetail",distributor:"distributorDetail",dsr:"dsrDetail"};
 let currentReport="dashboard";
 function reportAllowed(key){
@@ -3311,6 +3879,7 @@ function reportAllowed(key){
   if(key==="liveLocation"&&!(user.admin&&!DEMO_MODE)) return false;
   if(key==="route"&&!(DEMO_MODE||(user.admin&&!DEMO_MODE))) return false;
   if(key==="visitTime"&&user.role==="dsr"&&!DEMO_MODE) return false;
+  if((key==="adminControl"||key==="appSettings")&&!(user.admin&&!DEMO_MODE)) return false;
   return key==="dashboard"||key==="reports"||key==="more"||!!REPORT_PANES[key]||!!DETAIL_PANES[key];
 }
 
@@ -3351,7 +3920,12 @@ const REPORT_CARDS=[
   {key:"incentive",label:"Incentive",desc:"Slab earning",icon:"gift",color:"#c9930a",group:"main"},
   {key:"brandZero",label:"Brand Zero",desc:"Brand zero shops",icon:"cart",color:"#b00020",group:"main"},
   {key:"topZero",label:"Top Zero",desc:"Top zero shops",icon:"chart",color:"#800000",group:"main"},
-  {key:"dailyTarget",label:"Daily Target",desc:"Aaj ka target",icon:"trend",color:"#800000",group:"more"},
+  {key:"routeCoverage",label:"Route & Coverage",desc:"Planned vs visited",icon:"route",color:"#177245",group:"main"},
+  {key:"leaderboard",label:"Leaderboard",desc:"All belts ranking",icon:"trophy",color:"#c9930a",group:"main"},
+  {key:"exportCenter",label:"Export Center",desc:"Excel / PDF / Picture",icon:"chart",color:"#5b5bd6",group:"main"},
+  {key:"dailyTarget",label:"Daily Target",desc:"Today's target",icon:"trend",color:"#800000",group:"more"},
+  {key:"adminControl",label:"Admin Control",desc:"Users, roles, audit",icon:"users",color:"#800000",group:"more"},
+  {key:"appSettings",label:"App Settings",desc:"Tracking and rules",icon:"clock",color:"#c9930a",group:"more"},
   {key:"route",label:"Route History",desc:"DSR route map",icon:"route",color:"#177245",group:"more"},
   {key:"visitTime",label:"Visit Time",desc:"Field time",icon:"clock",color:"#5b5bd6",group:"more"}];
 function reportCardHTML(c){
@@ -3432,7 +4006,7 @@ function renderCatalogue(){
           +'<div class="sp">Rs.'+s.price+'</div></div>').join("")+'</div>';
     }
     return h;
-  }).join("")||'<p class="small">Koi brand nahi mila.</p>';
+  }).join("")||'<p class="small">No brand found.</p>';
   grid.querySelectorAll("[data-brand]").forEach(el=>el.addEventListener("click",()=>{
     catOpen=catOpen===el.dataset.brand?"":el.dataset.brand; renderCatalogue();
     const open=grid.querySelector(".skulist");
@@ -3480,6 +4054,11 @@ function showReport(key){
   if(key==="route") initRouteReport();
   if(key==="visitTime") loadVisitTimes();
   if(key==="mvr") loadMvr();
+  if(key==="routeCoverage") loadRouteCoverage();
+  if(key==="leaderboard") renderLeaderboard(dsrDirectory(DATA),($("daySel")||{}).value||toISODate(new Date()));
+  if(key==="exportCenter") renderExportCenter(dsrDirectory(DATA),($("daySel")||{}).value||toISODate(new Date()));
+  if(key==="adminControl") loadAdminControl();
+  if(key==="appSettings") renderAppSettings();
   window.scrollTo({top:0,behavior:"auto"});
 }
 function updateReportBar(){
@@ -3591,7 +4170,7 @@ async function refreshLiveLocations(fit){
   const liveCount=liveRows.filter(r=>locStatus(r.pinAt).cls==="live").length;
   note.textContent=liveRows.length
     ? liveRows.length+" DSR location(s) · "+liveCount+" live now · updates every 30 seconds. Tap a DSR for exact location."
-    : "No DSR location yet. DSR app kholein aur location Allow karein, phir yahan nazar aayega.";
+    : "No DSR location yet. Ask the DSR to open the app and allow location, then it will appear here.";
   const sorted=[...liveRows].sort((a,b)=>{
     const sa=SEED_BY_CODE[a.dsr_code]||{tsm:"",name:a.display_name||a.username};
     const sb2=SEED_BY_CODE[b.dsr_code]||{tsm:"",name:b.display_name||b.username};
@@ -3646,14 +4225,15 @@ function pktHour(){
     {timeZone:"Asia/Karachi",hour:"numeric",hour12:false}).format(new Date()))%24; }
   catch(e){ return new Date().getHours(); }
 }
-function inTrackingHours(){ const h=pktHour(); return h>=9&&h<18; }
+function inTrackingHours(){ const h=pktHour(),st=appSettings(); return h>=st.trackStart&&h<st.trackEnd; }
 function updateLocHoursNote(){
   const el=$("locHoursNote"); if(!el) return;
   const show=!!(user&&user.role==="dsr"&&!user.admin&&!DEMO_MODE);
   el.classList.toggle("hidden",!show);
+  const st=appSettings(),lbl=hourLabel(st.trackStart)+" - "+hourLabel(st.trackEnd)+" PKT";
   if(show) el.textContent=inTrackingHours()
-    ? "📍 Live location ON hai (9 AM – 6 PM PKT). 6 PM par khud band ho jayegi — battery bachegi. 🔋"
-    : "📍 Live location band hai — tracking sirf 9 AM – 6 PM PKT hoti hai. Battery saving on hai. 🔋";
+    ? "Live location is ON ("+lbl+"). It will stop automatically at "+hourLabel(st.trackEnd)+" to save battery."
+    : "Live location is OFF - tracking runs only from "+lbl+". Battery saving is on.";
 }
 async function startLocationSharing(){
   updateLocHoursNote();
@@ -3781,7 +4361,7 @@ async function loadDeviceLockAdmin(){
   const lockedN=users.filter(p=>devices[p.user_id]).length;
   const unlockedN=users.filter(p=>!devices[p.user_id]).length;
   let h='<p><b>App Users ('+users.length+') · 🔒 Locked '+lockedN+' · 🔓 Unlocked '+unlockedN+' · Reset requests '+(req.data||[]).length+'</b></p>';
-  h+='<p class="small">User par tap karein — full detail khul jayegi.</p>';
+  h+='<p class="small">Tap a user to see full detail.</p>';
   h+='<div class="tblwrap nofreeze"><table><thead><tr><th>User</th><th>Action</th></tr></thead><tbody>';
   for(const p of users){
     const d=devices[p.user_id],r=reqs[p.user_id],a=acts[p.user_id];
@@ -3793,7 +4373,7 @@ async function loadDeviceLockAdmin(){
     const badge=locked?'<span style="display:inline-block;background:#800000;color:#fff;border-radius:999px;padding:5px 10px;font-weight:700">🔒 Locked</span>'
       :'<span style="display:inline-block;background:#1c7c3c;color:#fff;border-radius:999px;padding:5px 10px;font-weight:700">🔓 Unlocked</span>';
     const action=locked?badge+'<br><button type="button" data-unlock-device="'+esc(p.user_id)+'" data-unlock-name="'+esc(p.display_name||p.username)+'" style="margin-top:6px;background:#fff;color:#800000;border:2px solid #800000;border-radius:8px;padding:7px 10px;font-weight:700">Unlock</button>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'" style="margin-top:6px;border-radius:8px;padding:7px 10px">Reject</button>':'')
-      :badge+'<br><span class="small" style="color:#555">Next login par lock ho jayega</span>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'" style="margin-top:6px;border-radius:8px;padding:7px 10px">Reject</button>':'');
+      :badge+'<br><span class="small" style="color:#555">Will lock on next sign-in</span>'+(r?' <button type="button" data-reject-reset="'+esc(p.user_id)+'" style="margin-top:6px;border-radius:8px;padding:7px 10px">Reject</button>':'');
     const det=(k,v)=>'<div style="display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px solid #f0dede"><span style="color:#800000;font-weight:700">'+k+'</span><span style="text-align:right;overflow-wrap:anywhere">'+v+'</span></div>';
     h+='<tr data-user-row="'+esc(p.user_id)+'" style="cursor:pointer"><td><b>'+esc(p.display_name||p.username)+'</b><br>@'+esc(p.username)+' <span style="color:#800000" data-expand-arrow>▸</span></td><td>'+action+'</td></tr>'
       +'<tr class="hidden" data-user-detail="'+esc(p.user_id)+'"><td colspan="2" style="background:#fdf6f6">'
@@ -3816,14 +4396,14 @@ async function loadDeviceLockAdmin(){
       if(ar)ar.textContent=det.classList.contains("hidden")?"▸":"▾";}});
   box.querySelectorAll("[data-unlock-device]").forEach(b=>b.onclick=async()=>{
     const uid=b.dataset.unlockDevice,name=b.dataset.unlockName||"user";
-    if(!confirm(name+" ka device unlock kar dein? Wo naye phone se login kar sakega."))return;
+    if(!confirm("Unlock the device for "+name+"? They will be able to sign in from a new phone."))return;
     b.disabled=true;b.textContent="Unlocking…";
     const del=await sb.from("dsr_devices").delete().eq("user_id",uid).select("user_id,username");
     const reqDel=await sb.from("device_reset_requests").delete().eq("user_id",uid).select("user_id,username");
     const check=await sb.from("dsr_devices").select("user_id").eq("user_id",uid);
     if(del.error||reqDel.error||check.error){alert("Unlock failed: "+(del.error||reqDel.error||check.error).message);loadDeviceLockAdmin();return;}
-    if(check.data&&check.data.length){alert("Unlock nahi hua — device record abhi bhi hai. Admin rights/RLS check karein.");loadDeviceLockAdmin();return;}
-    alert(name+" unlock ho gaya ✅ Ab wo naye phone se login kar sakta hai.");
+    if(check.data&&check.data.length){alert("Unlock did not complete - the device record still exists. Please check Admin rights.");loadDeviceLockAdmin();return;}
+    alert(name+" is unlocked. They can now sign in from a new phone.");
     loadDeviceLockAdmin();});
   box.querySelectorAll("[data-reject-reset]").forEach(b=>b.onclick=async()=>{
     const {error}=await sb.from("device_reset_requests").delete().eq("user_id",b.dataset.rejectReset).select("user_id");
@@ -3912,7 +4492,7 @@ async function enterDashboard(profile){
   $("tsmBox").classList.toggle("hidden",!user.admin);
   $("townBox").classList.toggle("hidden",user.role==="dsr");
   $("dsrBox").classList.toggle("hidden",user.role==="dsr");
-  buildUploads(); refreshSelectors(false); render(); updateReportBar(); fetchPublicBest();
+  buildUploads(); refreshSelectors(false); render(); updateReportBar(); fetchPublicBest(); loadAppSettings();
   try{const d=rawDeviceId(); sb.rpc("record_app_activity",{p_platform:d.platform,p_label:navigator.userAgent.slice(0,160)}).then(()=>{if(user.admin)loadDeviceLockAdmin();});}catch(e){}
   if(user.admin) loadDeviceLockAdmin();
   startLocationSharing();
@@ -3978,8 +4558,8 @@ function init(){
          device_hash:hash,platform,requested_at:new Date().toISOString()},
         {onConflict:"user_id"});
       if(error) throw error;
-      $("deviceBlockedMsg").textContent="Request Admin ko bhej di gayi hai. Admin approve kare to is phone se login karen.";
-    }catch(e){ $("deviceBlockedMsg").textContent="Request nahi gayi: "+e.message; btn.disabled=false; }
+      $("deviceBlockedMsg").textContent="Your request has been sent to the Admin. After Admin approval, sign in from this phone.";
+    }catch(e){ $("deviceBlockedMsg").textContent="Request could not be sent: "+e.message; btn.disabled=false; }
   });
   $("loginBtn").addEventListener("click",async()=>{
     if(normUsername($("uid").value)==="demo"){
@@ -4074,7 +4654,7 @@ if(typeof module!=="undefined" && module.exports)
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
     todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,availableTowns,selectorPool,selectedCodes,refreshSelectors,
-    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary,bestDsrRows,DSR_PHOTOS,stockAlertRows,STOCK_CLOSING,STOCK_OPENING_RECEIVING};
+    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary,bestDsrRows,DSR_PHOTOS,stockAlertRows,STOCK_CLOSING,STOCK_OPENING_RECEIVING,leaderboardRowsFor,LEADERBOARD_BELTS,appSettings,hourLabel};
 
 /* App update: More tab only, at the very end. No dashboard banner.
    Phase 1 security: update file names must be plain same-origin file
@@ -4103,7 +4683,7 @@ async function checkAppUpdate(){
     const latest=Number(appUpdateInfo.versionCode)||0;
     if(cur&&latest&&cur>=latest){ if(st)st.textContent="App is up to date (v"+(appUpdateInfo.versionName||latest)+")."; if(dl)dl.classList.add("hidden"); }
     else { if(st)st.textContent="New APK version is available"+(appUpdateInfo.versionName?" (v"+appUpdateInfo.versionName+")":"")+". Download, then tap the downloaded file to install."; if(dl)dl.classList.remove("hidden"); }
-  }catch(e){ if(st)st.textContent="Update check failed. Internet check karke dobara try karen."; }
+  }catch(e){ if(st)st.textContent="Update check failed. Check your internet and try again."; }
 }
 document.addEventListener("DOMContentLoaded",()=>{
   const c=$("appUpdateCheck"); if(c)c.addEventListener("click",checkAppUpdate);
@@ -4128,22 +4708,22 @@ document.addEventListener("DOMContentLoaded",()=>{
       const b=window.AndroidBridge;
       if(b&&typeof b.installApkVerified==="function"){
         if(!b.installApkVerified(b64,expected)) throw new Error("install refused");
-        if(st)st.textContent="Download complete — install screen khul jayegi.";
+        if(st)st.textContent="Download complete - the install screen will open.";
       }else if(b&&typeof b.installApk==="function"){
         b.installApk(b64);
-        if(st)st.textContent="Download complete — install screen khul jayegi.";
+        if(st)st.textContent="Download complete - the install screen will open.";
       }else{
         const name="Bisconni-Sales-v"+String((appUpdateInfo&&appUpdateInfo.versionName)||"update").replace(/[^A-Za-z0-9._-]/g,"")+".apk";
         const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));
         const a=document.createElement("a"); a.href=url; a.download=name;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(()=>URL.revokeObjectURL(url),60000);
-        if(st)st.textContent="Download complete — downloaded file par tap karke install karen.";
+        if(st)st.textContent="Download complete - tap the downloaded file to install.";
       }
     }catch(err){
       if(st)st.textContent=(err&&/sha/.test(err.message))
-        ?"Update verify nahi hua — install rok diya gaya. Admin ko batayen."
-        :"Update download failed. Internet check karke dobara try karen.";
+        ?"Update could not be verified - install has been stopped. Please inform the Admin."
+        :"Update download failed. Check your internet and try again.";
     }
   });
   /* Change Password (Phase 1): own account only, via Supabase Auth.
@@ -4154,16 +4734,16 @@ document.addEventListener("DOMContentLoaded",()=>{
   if(btn)btn.addEventListener("click",async()=>{
     const st=$("changePwdStatus"),p1=$("newPwd").value,p2=$("newPwd2").value;
     const say=m=>{ if(st)st.textContent=m; };
-    if(DEMO_MODE||!sb||!user){ say("Pehle apne account se login karen."); return; }
-    if(!p1||p1.length<8){ say("Password kam az kam 8 characters ka rakhen."); return; }
-    if(p1!==p2){ say("Dono password same nahi hain — dobara check karen."); return; }
-    btn.disabled=true; say("Password change ho raha hai…");
+    if(DEMO_MODE||!sb||!user){ say("Please sign in with your account first."); return; }
+    if(!p1||p1.length<8){ say("Password must be at least 8 characters."); return; }
+    if(p1!==p2){ say("Both passwords do not match. Please check and try again."); return; }
+    btn.disabled=true; say("Changing password...");
     try{
       const {error}=await sb.auth.updateUser({password:p1});
       if(error)throw error;
       $("newPwd").value=""; $("newPwd2").value="";
-      say("Password change ho gaya. Agli login par naya password use karen.");
-    }catch(err){ say("Password change nahi hua: "+(err&&err.message?err.message:"dobara try karen")); }
+      say("Password changed. Use the new password at your next sign-in.");
+    }catch(err){ say("Password could not be changed: "+(err&&err.message?err.message:"please try again")); }
     btn.disabled=false;
   });
 });
