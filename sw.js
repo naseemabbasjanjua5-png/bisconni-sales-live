@@ -1,6 +1,6 @@
 // Bisconni Sales service worker: cache the app shell only.
 // NEVER cache Supabase API/auth responses (sales data stays server-side).
-const CACHE = 'bisconni-sales-v48';
+const CACHE = 'bisconni-sales-v49';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -12,13 +12,22 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.hostname.endsWith('supabase.co')) return;
   if (url.origin !== self.location.origin) return;
-  // Stale-while-revalidate: instant shell on weak internet, fresh copy next open.
+  // Network-first for the shell so updates apply immediately; cache is offline fallback.
+  if (e.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
+    e.respondWith(
+      fetch(e.request, {cache:'no-store'}).then(r => {
+        if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); }
+        return r;
+      }).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(cached => {
       const network = fetch(e.request).then(r => {
         if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
         return r;
-      }).catch(() => cached || (e.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
+      }).catch(() => cached);
       return cached || network;
     })
   );
