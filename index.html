@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=44').catch(function(){});});}</script>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=45').catch(function(){});});}</script>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://vutvdsmuordptjvaybtp.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://vutvdsmuordptjvaybtp.supabase.co wss://vutvdsmuordptjvaybtp.supabase.co; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Bisconni Sales</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -460,7 +462,7 @@
   #moreCards .reportcard .ric svg{width:30px;height:30px}
   #moreCards .reportcard .rt{font-size:18px;flex:1 1 auto}
   #moreCards .reportcard::after{content:"›";color:var(--pg-gold2);font-size:28px;font-weight:700;line-height:1}
-  #appUpdateSection{border-radius:24px;padding:16px;margin-top:22px}
+  #appUpdateSection,#changePwdSection{border-radius:24px;padding:16px;margin-top:22px}
   #appUpdateSection h2{margin-top:0;font-size:22px}
 
   /* Tables — glass, gold header, frozen first column stays opaque */
@@ -604,16 +606,16 @@
   #morePane>h2{font-size:34px;font-weight:800;margin:20px 0 5px;line-height:1.15}
   #moreSub{color:var(--pg-cream);font-size:16px;font-weight:500;margin:0 0 22px}
   #moreCards{gap:14px}
-  #moreCards .reportcard,#appUpdateCheck.more-row{flex-direction:row;align-items:center;
+  #moreCards .reportcard,#appUpdateCheck.more-row,#changePwdToggle.more-row{flex-direction:row;align-items:center;
     text-align:left;min-height:76px;width:100%;padding:0 22px;gap:18px;border-radius:22px;
     background:var(--pg-glass);border:1px solid var(--pg-border);color:#fff;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 30px rgba(20,0,5,.38)}
-  #moreCards .reportcard .ric,#appUpdateCheck .ric{color:var(--pg-gold2);background:transparent!important}
-  #moreCards .reportcard .ric svg,#appUpdateCheck .ric svg{width:32px;height:32px;stroke-width:1.7}
-  #moreCards .reportcard .rt,#appUpdateCheck .rt{font-size:20px;font-weight:800;flex:1 1 auto;color:#fff}
-  #moreCards .reportcard::after,#appUpdateCheck.more-row::after{content:"›";
+  #moreCards .reportcard .ric,#appUpdateCheck .ric,#changePwdToggle .ric{color:var(--pg-gold2);background:transparent!important}
+  #moreCards .reportcard .ric svg,#appUpdateCheck .ric svg,#changePwdToggle .ric svg{width:32px;height:32px;stroke-width:1.7}
+  #moreCards .reportcard .rt,#appUpdateCheck .rt,#changePwdToggle .rt{font-size:20px;font-weight:800;flex:1 1 auto;color:#fff}
+  #moreCards .reportcard::after,#appUpdateCheck.more-row::after,#changePwdToggle.more-row::after{content:"›";
     color:var(--pg-gold2);font-size:30px;font-weight:700;line-height:1}
-  #appUpdateSection{background:transparent;border:none;box-shadow:none;
+  #appUpdateSection,#changePwdSection{background:transparent;border:none;box-shadow:none;
     border-radius:0;padding:0;margin-top:14px}
   #appUpdateStatus{margin:10px 4px 0}
   #appUpdateSection .row{margin:10px 0 0}
@@ -725,6 +727,17 @@
       <div id="deviceLockBox"><p class="small">Loading…</p></div>
       <button id="deviceLockRefresh" type="button">Refresh app users</button>
     </details>
+      <section id="changePwdSection">
+        <button id="changePwdToggle" class="more-row" type="button"><span class="ric"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="rt">Change Password</span></button>
+        <div id="changePwdForm" class="hidden" style="margin:12px 4px 0">
+          <label class="small" for="newPwd">New password (kam az kam 8 characters)</label>
+          <input id="newPwd" type="password" autocomplete="new-password" style="width:100%;margin:6px 0">
+          <label class="small" for="newPwd2">New password dobara likhen</label>
+          <input id="newPwd2" type="password" autocomplete="new-password" style="width:100%;margin:6px 0">
+          <button id="changePwdBtn" type="button">Password Change Karen</button>
+          <p class="small" id="changePwdStatus" role="status"></p>
+        </div>
+      </section>
       <section id="appUpdateSection">
         <button id="appUpdateCheck" class="more-row" type="button"><span class="ric"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg></span><span class="rt">App Update</span></button>
         <p class="small" id="appUpdateStatus"></p>
@@ -4063,8 +4076,20 @@ if(typeof module!=="undefined" && module.exports)
     todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,availableTowns,selectorPool,selectedCodes,refreshSelectors,
     paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary,bestDsrRows,DSR_PHOTOS,stockAlertRows,STOCK_CLOSING,STOCK_OPENING_RECEIVING};
 
-/* App update: More tab only, at the very end. No dashboard banner. */
+/* App update: More tab only, at the very end. No dashboard banner.
+   Phase 1 security: update file names must be plain same-origin file
+   names, and the downloaded APK SHA-256 must match version.json
+   before install/download — mismatch = refuse (fail closed). */
 let appUpdateInfo=null;
+function safeUpdateFile(name,fallback){
+  const n=String(name||"");
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n)&&!n.includes("..")?n:fallback;
+}
+async function sha256Hex(bytes){
+  if(!(window.crypto&&crypto.subtle)) throw new Error("sha unavailable");
+  const h=await crypto.subtle.digest("SHA-256",bytes);
+  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
 async function checkAppUpdate(){
   const st=$("appUpdateStatus"),dl=$("appUpdateDownload");
   if(st)st.textContent="Checking…";
@@ -4076,7 +4101,6 @@ async function checkAppUpdate(){
       if(b&&typeof b.getVersionCode==="function")cur=Number(b.getVersionCode())||0;
       else if(b&&typeof b.getAppVersionCode==="function")cur=Number(b.getAppVersionCode())||0;}catch(e){}
     const latest=Number(appUpdateInfo.versionCode)||0;
-    if(dl)dl.href=appUpdateInfo.apkUrl||"Bisconni-Sales-v18.apk";
     if(cur&&latest&&cur>=latest){ if(st)st.textContent="App is up to date (v"+(appUpdateInfo.versionName||latest)+")."; if(dl)dl.classList.add("hidden"); }
     else { if(st)st.textContent="New APK version is available"+(appUpdateInfo.versionName?" (v"+appUpdateInfo.versionName+")":"")+". Download, then tap the downloaded file to install."; if(dl)dl.classList.remove("hidden"); }
   }catch(e){ if(st)st.textContent="Update check failed. Internet check karke dobara try karen."; }
@@ -4085,17 +4109,62 @@ document.addEventListener("DOMContentLoaded",()=>{
   const c=$("appUpdateCheck"); if(c)c.addEventListener("click",checkAppUpdate);
   const dl=$("appUpdateDownload");
   if(dl)dl.addEventListener("click",async e=>{
-    try{const b=window.AndroidBridge;
-      if(b&&typeof b.installApk==="function"){e.preventDefault();
-        const st=$("appUpdateStatus"); if(st)st.textContent="Downloading update…";
-        const b64file=(appUpdateInfo&&appUpdateInfo.apk)||"Bisconni-Sales.apk.b64";
-        const r=await fetch(b64file+"?t="+Date.now(),{cache:"no-store"});
-        if(!r.ok)throw new Error("apk download");
-        const b64=(await r.text()).replace(/\s+/g,"");
-        if(b64.length<10000)throw new Error("apk incomplete");
+    e.preventDefault();
+    const st=$("appUpdateStatus");
+    try{
+      if(st)st.textContent="Downloading update…";
+      if(!appUpdateInfo) await checkAppUpdate();
+      const expected=String((appUpdateInfo&&appUpdateInfo.sha256)||"").toLowerCase();
+      if(!/^[0-9a-f]{64}$/.test(expected)) throw new Error("sha missing");
+      const b64file=safeUpdateFile(appUpdateInfo&&appUpdateInfo.apk,"Bisconni-Sales.apk.b64");
+      const r=await fetch(b64file+"?t="+Date.now(),{cache:"no-store"});
+      if(!r.ok)throw new Error("apk download");
+      const b64=(await r.text()).replace(/\s+/g,"");
+      if(b64.length<10000||!/^[A-Za-z0-9+/=]+$/.test(b64))throw new Error("apk incomplete");
+      const bin=atob(b64), bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      const actual=await sha256Hex(bytes);
+      if(actual!==expected) throw new Error("sha mismatch");
+      const b=window.AndroidBridge;
+      if(b&&typeof b.installApkVerified==="function"){
+        if(!b.installApkVerified(b64,expected)) throw new Error("install refused");
+        if(st)st.textContent="Download complete — install screen khul jayegi.";
+      }else if(b&&typeof b.installApk==="function"){
         b.installApk(b64);
-        if(st)st.textContent="Download complete — install screen khul jayegi.";}
-    }catch(err){const st=$("appUpdateStatus"); if(st)st.textContent="Update download failed. Internet check karke dobara try karen.";}
+        if(st)st.textContent="Download complete — install screen khul jayegi.";
+      }else{
+        const name="Bisconni-Sales-v"+String((appUpdateInfo&&appUpdateInfo.versionName)||"update").replace(/[^A-Za-z0-9._-]/g,"")+".apk";
+        const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));
+        const a=document.createElement("a"); a.href=url; a.download=name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+        if(st)st.textContent="Download complete — downloaded file par tap karke install karen.";
+      }
+    }catch(err){
+      if(st)st.textContent=(err&&/sha/.test(err.message))
+        ?"Update verify nahi hua — install rok diya gaya. Admin ko batayen."
+        :"Update download failed. Internet check karke dobara try karen.";
+    }
+  });
+  /* Change Password (Phase 1): own account only, via Supabase Auth.
+     Demo login cannot change anything. */
+  const tog=$("changePwdToggle"),form=$("changePwdForm");
+  if(tog&&form)tog.addEventListener("click",()=>form.classList.toggle("hidden"));
+  const btn=$("changePwdBtn");
+  if(btn)btn.addEventListener("click",async()=>{
+    const st=$("changePwdStatus"),p1=$("newPwd").value,p2=$("newPwd2").value;
+    const say=m=>{ if(st)st.textContent=m; };
+    if(DEMO_MODE||!sb||!user){ say("Pehle apne account se login karen."); return; }
+    if(!p1||p1.length<8){ say("Password kam az kam 8 characters ka rakhen."); return; }
+    if(p1!==p2){ say("Dono password same nahi hain — dobara check karen."); return; }
+    btn.disabled=true; say("Password change ho raha hai…");
+    try{
+      const {error}=await sb.auth.updateUser({password:p1});
+      if(error)throw error;
+      $("newPwd").value=""; $("newPwd2").value="";
+      say("Password change ho gaya. Agli login par naya password use karen.");
+    }catch(err){ say("Password change nahi hua: "+(err&&err.message?err.message:"dobara try karen")); }
+    btn.disabled=false;
   });
 });
 </script>

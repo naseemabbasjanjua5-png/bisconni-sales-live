@@ -1,7 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
+  "versionCode": 10,
+  "versionName": "1.9",
   "apk": "Bisconni-Sales.apk.b64",
-  "notes": "MVR live camera fix",
-  "apkUrl": "Bisconni-Sales-v18.apk"
+  "notes": "Phase 1 security hardening",
+  "apkUrl": "Bisconni-Sales-v18.apk",
+  "sha256": "3888af44e9eb9a3a64e07ef8c30cf10e2db3fe7f77f837beb9c5738d0f20a570"
 }
