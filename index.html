@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#800000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>if('serviceWorker' in navigator){var __swReloaded=false;navigator.serviceWorker.addEventListener('controllerchange',function(){if(__swReloaded)return;__swReloaded=true;try{if(sessionStorage.getItem('swReload49'))return;sessionStorage.setItem('swReload49','1');}catch(e){}location.reload();});window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=49',{updateViaCache:'none'}).then(function(r){r.update();}).catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){var __swReloaded=false;navigator.serviceWorker.addEventListener('controllerchange',function(){if(__swReloaded)return;__swReloaded=true;try{if(sessionStorage.getItem('swReload51'))return;sessionStorage.setItem('swReload51','1');}catch(e){}location.reload();});window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=51',{updateViaCache:'none'}).then(function(r){r.update();}).catch(function(){});});}</script>
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://vutvdsmuordptjvaybtp.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://vutvdsmuordptjvaybtp.supabase.co wss://vutvdsmuordptjvaybtp.supabase.co; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Bisconni Sales</title>
@@ -621,6 +621,25 @@
   #appUpdateStatus{margin:10px 4px 0}
   #appUpdateSection .row{margin:10px 0 0}
   #adminPanel{margin-top:14px}
+
+  /* Owner 29 Dec: filter section frozen at top in every report.
+     Name/data line + TSM/Town/DSR/Date stay fixed; report scrolls
+     below. More screen keeps its exact approved mockup (no filters). */
+  #frozenFilters{position:sticky;top:6px;z-index:850;margin:0 0 10px;
+    padding:10px;border-radius:26px;
+    background:linear-gradient(160deg,rgba(92,0,15,.97),rgba(43,0,10,.97));
+    border:1px solid var(--pg-border);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 14px 34px rgba(20,0,5,.5);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  #frozenHead{display:flex;align-items:center;gap:10px;margin:0 2px 10px}
+  #frozenSub{flex:1 1 auto;min-width:0;color:var(--pg-cream);
+    font-size:15px;font-weight:700;line-height:1.4}
+  #backBtn{flex:0 0 auto;background:rgba(255,255,255,.08);color:var(--pg-cream);
+    border:1px solid var(--pg-border);border-radius:999px;
+    padding:8px 16px;font-weight:800}
+  body:not(.login-mode) #headSub{display:none}
+  body[data-report="more"] #frozenFilters{display:none!important}
+  #liveMap,#routeMap{position:relative;z-index:0}
 </style>
 </head>
 <body data-report="dashboard">
@@ -645,7 +664,7 @@
       <button type="button" id="fpBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a3 3 0 0 1 3 3c0 2.5-.5 4.5-1 6"/><path d="M9.5 12.6c.1.5.1 1 .1 1.4 0 3-.4 5-1 7"/><path d="M6.5 10.5A6 6 0 0 1 18 12c0 3-.3 5.2-.8 7.2"/><path d="M4.6 8.2A9 9 0 0 1 21 12c0 2.6-.2 4.8-.6 6.8"/><path d="M3 12a9 9 0 0 1 1-3.9"/><path d="M6 15.5c-.1 2-.4 3.8-.9 5.5"/></svg><span>Login with Fingerprint</span></button>
     </div>
     <p class="small">Use your user name (the @ is optional).</p>
-    <p class="small" id="appVersion">Version v49</p>
+    <p class="small" id="appVersion">Version v51</p>
   </section>
 
   <section id="deviceBlockedView" class="panel hidden" style="max-width:460px;margin-left:auto;margin-right:auto;text-align:center">
@@ -680,11 +699,17 @@
     </nav>
 
 
-    <div class="row" id="selectors">
-      <div id="tsmBox"><label for="tsmSel">TSM</label><select id="tsmSel"></select></div>
-      <div id="townBox"><label for="townSel">Town</label><select id="townSel"></select></div>
-      <div id="dsrBox"><label for="dsrSel">DSR</label><select id="dsrSel"></select></div>
-      <div><label for="daySel">Date</label><input id="daySel" type="date"></div>
+    <div id="frozenFilters">
+      <div id="frozenHead">
+        <button type="button" id="backBtn" class="hidden" aria-label="Back one step">&#8249; Back</button>
+        <div id="frozenSub"></div>
+      </div>
+      <div class="row" id="selectors">
+        <div id="tsmBox"><label for="tsmSel">TSM</label><select id="tsmSel"></select></div>
+        <div id="townBox"><label for="townSel">Town</label><select id="townSel"></select></div>
+        <div id="dsrBox"><label for="dsrSel">DSR</label><select id="dsrSel"></select></div>
+        <div><label for="daySel">Date</label><input id="daySel" type="date"></div>
+      </div>
     </div>
 
     <p class="small hidden" id="locHoursNote" style="margin:8px 2px"></p>
@@ -790,6 +815,7 @@
     <section id="mvrSection" class="hidden"></section>
     <section id="bestDsrSection" class="hidden"></section>
     <section id="routeCoverageSection" class="hidden"></section>
+    <section id="lastDaySection" class="hidden"></section>
     <section id="leaderboardSection" class="hidden"></section>
     <section id="exportSection" class="hidden"></section>
     <section id="adminControlSection" class="hidden"></section>
@@ -2284,6 +2310,7 @@ function render(){
   const dir=dsrDirectory(DATA);
   const {m,zero,brandRows}=computeMetrics(DATA,dir,selectedCodes(),day);
   $("headSub").textContent=user.name+"  |  data up to "+day;
+  const fsub=$("frozenSub"); if(fsub) fsub.textContent=user.name+"  |  data up to "+day;
   $("dashTitle").textContent="Dashboard  (Time Gone: "+Math.round(timeGone(day))+"%, Friday off)";
   const rows=[["Target CTN","Ach CTN","Ach %","RPD CTN"],
     ["Universe","Prod MTD","Zero Purchase MTD","Penetration %"],
@@ -2995,11 +3022,120 @@ function renderWinPlan(dir,day){
       +x.actions.map(a=>"<li>"+esc(a)+"</li>").join("")+"</ol></details>").join("");
 }
 
+
+/* ===== Last Day Report (owner 29 Dec, English only) =====
+   Last day = selected Date (default: latest data day). Per DSR:
+   Scheduled Shops = universe shops in the PJPs worked that day
+   (execution section, inferred from that day's dump PJPs, same
+   fallback as Today section); Productive Shops = scheduled shops
+   bought that day; Productive % / Hit Rate = Productive/Scheduled;
+   Ach CTN + Ach % = month to date till last day; RPD = remaining
+   CTN / selling days left after last day (Friday off, same as
+   Dashboard/Daily Target); Drop RPD = RPD change vs previous
+   selling day (+ = required/day increased); LPPC = MTD lines per
+   productive invoice (same as Dashboard/Best DSR). */
+function scheduledSectionShops(code,day){
+  const rows=DATA.dump.filter(r=>r[1]===code&&r[0]===day);
+  const bought=new Set(rows.map(r=>r[3]).filter(Boolean));
+  const pjps=new Set(rows.map(r=>r[6]).filter(x=>x&&!/^un ?planned/i.test(x))
+    .map(normPjp));
+  let scheduled=new Set(DATA.universe
+    .filter(r=>r[0]===code&&pjps.has(normPjp(r[4]))).map(r=>r[2]));
+  if(!scheduled.size&&bought.size){
+    const uniPjps=new Set(DATA.universe
+      .filter(r=>r[0]===code&&bought.has(r[2])).map(r=>normPjp(r[4])));
+    scheduled=new Set(DATA.universe
+      .filter(r=>r[0]===code&&uniPjps.has(normPjp(r[4]))).map(r=>r[2]));
+  }
+  if(!scheduled.size) scheduled=new Set(bought);
+  const productive=[...scheduled].filter(c=>bought.has(c)).length;
+  return {scheduled:scheduled.size,productive};
+}
+function prevSellingDay(iso){
+  let d=addDaysISO(iso,-1);
+  while(weekdayOf(d)===OFF_WEEKDAY) d=addDaysISO(d,-1);
+  return d;
+}
+function lastDayRows(dir,day){
+  const codes=new Set(selectedCodes()), ym=day.slice(0,7);
+  const [y,mo,dd]=day.split("-").map(Number);
+  const daysLeft=Math.max(0,sellingDays(y,mo)-sellingDays(y,mo,dd));
+  const prev=prevSellingDay(day), hasPrev=prev.slice(0,7)===ym;
+  const prevLeft=hasPrev?Math.max(0,sellingDays(y,mo)
+    -sellingDays(y,mo,Number(prev.slice(8,10)))):0;
+  const rpdOf=(target,ach,left)=>left?Math.max(0,target-ach)/left
+    :Math.max(0,target-ach);
+  return sortDsrRows(dir.filter(r=>codes.has(r.dsr))).map(r=>{
+    const target=DATA.target.filter(t=>t[0]===normName(r.name))
+      .reduce((a,t)=>a+(t[4]||0),0);
+    const mtd=DATA.dump.filter(x=>x[1]===r.dsr
+      &&x[0].slice(0,7)===ym&&x[0]<=day);
+    const ach=mtd.reduce((a,x)=>a+(x[10]||0),0);
+    const achPrev=hasPrev?mtd.filter(x=>x[0]<=prev)
+      .reduce((a,x)=>a+(x[10]||0),0):0;
+    const sec=scheduledSectionShops(r.dsr,day);
+    const invoices=new Set(mtd.map(x=>x[5]));
+    const lines=new Set(mtd.map(x=>x[5]+"|"+x[9]));
+    const rpd=rpdOf(target,ach,daysLeft);
+    return {name:r.name,tsm:r.tsm,scheduled:sec.scheduled,
+      productive:sec.productive,
+      hitRate:sec.scheduled?100*sec.productive/sec.scheduled:null,
+      target,ach,achPct:target?100*ach/target:0,rpd,
+      dropRpd:hasPrev?rpd-rpdOf(target,achPrev,prevLeft):null,
+      lppc:invoices.size?lines.size/invoices.size:null,
+      invoices:invoices.size,lines:lines.size};
+  });
+}
+function renderLastDay(dir,day){
+  const el=$("lastDaySection"); if(!el||!user) return;
+  const rows=lastDayRows(dir,day);
+  const tot=rows.reduce((a,r)=>({s:a.s+r.scheduled,p:a.p+r.productive,
+    t:a.t+r.target,a:a.a+r.ach,rpd:a.rpd+r.rpd,
+    drop:a.drop+(r.dropRpd||0),inv:a.inv+r.invoices,ln:a.ln+r.lines}),
+    {s:0,p:0,t:0,a:0,rpd:0,drop:0,inv:0,ln:0});
+  const hit=tot.s?100*tot.p/tot.s:0;
+  const signed=v=>v==null?"—":(v>0?"+":"")+fmt(v,1);
+  el.innerHTML="<h2>Last Day Report</h2>"
+    +'<p class="small">'+esc(weekdayName(day))+" "+esc(day)
+    +" - Scheduled Shops = shops in the section worked that day. "
+    +"Productive Shops = scheduled shops bought that day. "
+    +"Hit Rate = Productive / Scheduled. Ach and LPPC are month to "
+    +"date till last day. RPD = remaining CTN per selling day left "
+    +"(Friday off). Drop RPD = RPD change vs previous selling day "
+    +"(+ means required per day increased).</p>"
+    +'<div class="grid">'
+    +'<div class="card"><div class="l">Scheduled Shops</div><div class="v">'
+    +fmt(tot.s,0)+"</div></div>"
+    +'<div class="card"><div class="l">Productive Shops</div><div class="v">'
+    +fmt(tot.p,0)+"</div></div>"
+    +'<div class="card"><div class="l">Hit Rate</div><div class="v">'
+    +fmt(hit,1)+"%</div></div>"
+    +"</div>"
+    +'<div class="tblwrap"><table><tr><th>DSR</th><th>Scheduled Shops</th>'
+    +"<th>Productive Shops</th><th>Productive % / Hit Rate</th>"
+    +"<th>Ach CTN</th><th>Ach %</th><th>RPD CTN</th><th>Drop RPD</th>"
+    +"<th>LPPC (MTD)</th></tr>"
+    +(rows.length?rows.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"
+      +fmt(r.scheduled,0)+"</td><td>"+fmt(r.productive,0)+"</td><td><b>"
+      +(r.hitRate==null?"—":fmt(r.hitRate,1)+"%")+"</b></td><td>"
+      +fmt(r.ach,1)+'</td><td class="achpct">'+fmt(r.achPct,1)+"%</td><td>"
+      +fmt(r.rpd,1)+"</td><td>"+signed(r.dropRpd)+"</td><td>"
+      +(r.lppc==null?"—":fmt(r.lppc,2))+"</td></tr>").join("")
+      +"<tr><th>Total</th><th>"+fmt(tot.s,0)+"</th><th>"+fmt(tot.p,0)
+      +"</th><th>"+fmt(hit,1)+"%</th><th>"+fmt(tot.a,1)+"</th><th>"
+      +(tot.t?fmt(100*tot.a/tot.t,1)+"%":"—")+"</th><th>"+fmt(tot.rpd,1)
+      +"</th><th>"+signed(rows.some(r=>r.dropRpd!=null)?tot.drop:null)
+      +"</th><th>"+(tot.inv?fmt(tot.ln/tot.inv,2):"—")+"</th></tr>"
+      :'<tr><td colspan="9">No data for this selection.</td></tr>')
+    +"</table></div>";
+}
+
 function renderNewReports(dir,day){
   renderEndStock(dir,day); renderStockAlert(dir,day);
   renderDailyTarget(dir,day); renderWinPlan(dir,day); renderTopZero(dir,day);
   renderVisitTime(dir,day); renderMvr(); renderBestDsr(dir,day);
   renderRouteCoverage(dir,day); renderLeaderboard(dir,day);
+  renderLastDay(dir,day);
   renderExportCenter(dir,day);
 }
 
@@ -3143,8 +3279,7 @@ function renderMvrDsr(el){
       +(mvrBusy||answered<brands.length||(!mvrPhotoBlob&&!mvrExistingPhoto)?" disabled":"")+">"
       +(mvrBusy?"Uploading…":"Upload")+"</button>";
     el.innerHTML=html;
-    $("mvrBackBtn").addEventListener("click",()=>{
-      mvrOpenShop=null; mvrAnswers={}; mvrMsg=""; clearMvrPhoto(); renderMvr(); });
+    $("mvrBackBtn").addEventListener("click",()=>goBackOne());
     el.querySelectorAll("[data-mvr-brand]").forEach(btn=>
       btn.addEventListener("click",()=>{
         mvrAnswers[btn.dataset.mvrBrand]=btn.dataset.mvrVal==="yes";
@@ -3197,7 +3332,8 @@ function renderMvrDsr(el){
       const prev=doneByShop[sh[2]];
       mvrAnswers=prev&&prev.brands?{...prev.brands}:{};
       clearMvrPhoto(); mvrExistingPhoto=prev&&prev.photo_path?prev.photo_path:"";
-      renderMvr(); window.scrollTo({top:0,behavior:"auto"});
+      try{ history.pushState({bisconni:"mvr-shop"},""); }catch(e){}
+      renderMvr(); updateBackBtn(); window.scrollTo({top:0,behavior:"auto"});
     }));
 }
 function clearMvrPhoto(){
@@ -3929,10 +4065,58 @@ const REPORT_PANES={dashboard:"dashPane",brand:"brandPane",zero:"zeroSection",
   stockAlert:"stockAlertSection",plan:"planSection",mvr:"mvrSection",bestDsr:"bestDsrSection",
   reports:"reportsPane",more:"morePane",catalogue:"cataloguePane",
   routeCoverage:"routeCoverageSection",leaderboard:"leaderboardSection",
+  lastDay:"lastDaySection",
   exportCenter:"exportSection",adminControl:"adminControlSection",
   appSettings:"appSettingsSection"};
 const DETAIL_PANES={tsm:"tsmDetail",distributor:"distributorDetail",dsr:"dsrDetail"};
 let currentReport="dashboard";
+/* Owner 29 Dec: Back goes one step back to the last screen, step
+   by step; at the main screen Back stays on main (app does not
+   close). Browser/Android hardware Back uses the same stack via
+   history entries, so WebView Back never exits from a report. */
+let navStack=["dashboard"];
+function updateBackBtn(){
+  const b=$("backBtn"); if(!b) return;
+  const show=!!user&&(navStack.length>1
+    ||(currentReport==="mvr"&&typeof mvrOpenShop!=="undefined"&&mvrOpenShop));
+  b.classList.toggle("hidden",!show);
+}
+function resetNavHistory(){
+  navStack=["dashboard"];
+  try{
+    history.replaceState({bisconni:"dashboard"},"");
+    history.pushState({bisconni:"dashboard"},""); /* main-screen trap */
+  }catch(e){}
+  updateBackBtn();
+}
+function goBackOne(){
+  if(!user) return;
+  if(currentReport==="mvr"&&typeof mvrOpenShop!=="undefined"&&mvrOpenShop){
+    try{ history.back(); return; }catch(e){}
+  }
+  if(navStack.length>1){ try{ history.back(); return; }catch(e){} }
+  /* At main screen: stay on main. */
+  if(currentReport!=="dashboard") showReport("dashboard",{fromBack:true});
+  updateBackBtn();
+}
+window.addEventListener("popstate",()=>{
+  if(!user) return;
+  if(currentReport==="mvr"&&typeof mvrOpenShop!=="undefined"&&mvrOpenShop){
+    mvrOpenShop=null; mvrAnswers={}; mvrMsg="";
+    if(typeof clearMvrPhoto==="function") clearMvrPhoto();
+    renderMvr(); updateBackBtn(); window.scrollTo({top:0,behavior:"auto"});
+    return;
+  }
+  if(navStack.length>1){
+    navStack.pop();
+    showReport(navStack[navStack.length-1],{fromBack:true});
+    return;
+  }
+  /* Main screen trap: stay on main, re-arm the trap. */
+  if(currentReport!=="dashboard") showReport("dashboard",{fromBack:true});
+  try{ history.pushState({bisconni:"dashboard"},""); }catch(e){}
+  updateBackBtn();
+});
 function reportAllowed(key){
   if(!user) return false;
   if(DETAIL_PANES[key]&&user.role==="dsr") return false;
@@ -3981,6 +4165,7 @@ const REPORT_CARDS=[
   {key:"brandZero",label:"Brand Zero",desc:"Brand zero shops",icon:"cart",color:"#b00020",group:"main"},
   {key:"topZero",label:"Top Zero",desc:"Top zero shops",icon:"chart",color:"#800000",group:"main"},
   {key:"routeCoverage",label:"Route & Coverage",desc:"Planned vs visited",icon:"route",color:"#177245",group:"main"},
+  {key:"lastDay",label:"Last Day Report",desc:"Scheduled, hit rate, RPD",icon:"chart",color:"#800000",group:"main"},
   {key:"leaderboard",label:"Leaderboard",desc:"All belts ranking",icon:"trophy",color:"#c9930a",group:"main"},
   {key:"exportCenter",label:"Export Center",desc:"Excel / PDF / Picture",icon:"chart",color:"#5b5bd6",group:"main"},
   {key:"dailyTarget",label:"Daily Target",desc:"Today's target",icon:"trend",color:"#800000",group:"more"},
@@ -4106,8 +4291,12 @@ function applyReportTab(){
   if(key==="zero"){ const z=$("zeroSection"); if(z) z.open=true; }
   setActiveChip(key);
 }
-function showReport(key){
+function showReport(key,opts){
   if(!reportAllowed(key)) key="dashboard";
+  if(!(opts&&opts.fromBack)&&key!==currentReport){
+    navStack.push(key);
+    try{ history.pushState({bisconni:key},""); }catch(e){}
+  }
   currentReport=key;
   applyReportTab();
   if(key==="liveLocation") openLiveLocation(); else stopLiveLocation();
@@ -4119,6 +4308,7 @@ function showReport(key){
   if(key==="exportCenter") renderExportCenter(dsrDirectory(DATA),($("daySel")||{}).value||toISODate(new Date()));
   if(key==="adminControl") loadAdminControl();
   if(key==="appSettings") renderAppSettings();
+  updateBackBtn();
   window.scrollTo({top:0,behavior:"auto"});
 }
 function updateReportBar(){
@@ -4134,6 +4324,7 @@ function updateReportBar(){
   renderReportCards(); renderCatalogue();
   document.body.classList.add("has-reportbar");
   currentReport="dashboard";
+  resetNavHistory();
   applyReportTab();
 }
 
@@ -4670,7 +4861,7 @@ function init(){
     stopLocationSharing();
     mvrRows=null; mvrLoadedKey=""; mvrOpenShop=null; mvrAnswers={};
     mvrSearch=""; mvrAdminSearch=""; mvrMsg=""; mvrErr=""; mvrExpanded=new Set();
-    $("liveLocationSection").classList.add("hidden"); currentReport="dashboard";
+    $("liveLocationSection").classList.add("hidden"); currentReport="dashboard"; navStack=["dashboard"]; updateBackBtn();
     if(!wasDemo){ fpSetEnabled(null); pendingProfile=null; }
     updateFpUI(false);
     $("uid").value=""; $("pwd").value="";
@@ -4692,6 +4883,8 @@ function init(){
   $("zeroModeMtd").addEventListener("click",()=>{ zeroMode="MTD"; render(); });
   $("zeroDownloadBtn").addEventListener("click",()=>{
     if(lastZeroPicture) downloadZeroPictures(lastZeroPicture); });
+  const backBtnEl=$("backBtn");
+  if(backBtnEl) backBtnEl.addEventListener("click",goBackOne);
   document.querySelectorAll("#reportBar .navtab").forEach(c=>
     c.addEventListener("click",()=>{
       const nav=c.dataset.nav;
@@ -4715,7 +4908,7 @@ if(typeof module!=="undefined" && module.exports)
     channelGroup,incentiveStats,dsrIncentive,tsmIncentive,asmIncentive,
     brandZeroPurchase,brandZeroSummary,zeroPurchaseToday,brandZeroSummaryToday,
     todaySection,weekdayName,sectionLabel,bookingLabel,nextWorkingDay,townForTsm,tsmForTown,TSM_TOWN,TOWN_TSM,availableTowns,selectorPool,selectedCodes,refreshSelectors,
-    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary,bestDsrRows,DSR_PHOTOS,stockAlertRows,STOCK_CLOSING,STOCK_OPENING_RECEIVING,leaderboardRowsFor,LEADERBOARD_BELTS,appSettings,hourLabel};
+    paginateZeroRows,poolLabel,picSlug,chooseSaveRoute,ZERO_PIC_ROWS,distributorForDsr,townForDsr,groupDetail,DISTRIBUTOR_NAMES,DISTRIBUTOR_TOWNS,TSM_ORDER,tsmRank,sortDsrRows,sortShopRows,SEED_CODES,DEMO_DSRS,isDemoLogin,generateDemoData,MVR_BRAND_CATEGORIES,mvrBrandGroups,mvrBrands,mvrBrandSummary,bestDsrRows,DSR_PHOTOS,stockAlertRows,STOCK_CLOSING,STOCK_OPENING_RECEIVING,leaderboardRowsFor,LEADERBOARD_BELTS,appSettings,hourLabel,lastDayRows,scheduledSectionShops,prevSellingDay};
 
 /* App update: More tab only, at the very end. No dashboard banner.
    Phase 1 security: update file names must be plain same-origin file
