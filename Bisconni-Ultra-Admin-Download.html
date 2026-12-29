@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bisconni Aurora Admin - Download</title>
+<style>body{font-family:system-ui,sans-serif;background:#111827;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}main{max-width:420px;text-align:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:24px;padding:32px 24px}h1{font-size:24px;margin:0 0 8px}p{color:#d1d5db;line-height:1.5}button{background:#fff;color:#111827;border:0;border-radius:999px;padding:14px 28px;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px}</style>
+</head><body><main>
+<h1>Bisconni Aurora Admin</h1>
+<p id="status">Preparing your download...</p>
+<button id="download" type="button">Download APK</button>
+<p>Admin testing version only.</p>
+</main>
+<script>
+async function downloadApk(){
+  const status=document.getElementById('status');
+  try{
+    status.textContent='Downloading...';
+    const res=await fetch('Bisconni-Ultra-Admin-Test.apk.b64',{cache:'no-store'});
+    if(!res.ok) throw new Error('Download file not found');
+    const b64=(await res.text()).replace(/\s/g,'');
+    const bin=atob(b64); const bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    const blob=new Blob([bytes],{type:'application/vnd.android.package-archive'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='Bisconni-Ultra-Admin-Test.apk';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    status.textContent='Download started. Open the downloaded file to install.';
+  }catch(e){ status.textContent='Download failed. Please tap Download APK again.'; }
+}
+document.getElementById('download').addEventListener('click',downloadApk);
+window.addEventListener('load',()=>setTimeout(downloadApk,600));
+</script></body></html>
