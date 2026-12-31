@@ -128,7 +128,7 @@
     if (me.role === 'admin') staff = people.data.filter(p => p.dsr_code).map(p => ({code: p.dsr_code, name: p.display_name || p.dsr_code, tsm: p.tsm || ''}));
 
     const data = {dump: [], universe: [], target: [], shop_contacts: [], kpi: [], penetration: [], fieldtime: []};
-    const baseline = {dsr: {}, tsm: {}, area: {}}, directory = [];
+    const baseline = {dsr: {}, tsm: {}, area: {}}, directory = [], loose = [];
     let stock = null;
     app.data.forEach(row => {
       const value = row.payload;
@@ -136,9 +136,12 @@
       else if (row.dataset === 'sku_bill_baseline') {
         if (row.dsr_code !== '__meta__') baseline.dsr[row.dsr_code] = value;
         else if (value) { baseline.tsm = value.tsm || {}; baseline.area = value.area || {}; }
-      } else if (Array.isArray(value)) value.forEach(r => data[row.dataset].push(r));
+      } else if (Array.isArray(value)) {
+        const unmatched = row.dataset === 'target' && String(row.dsr_code).startsWith('TGT-');
+        value.forEach(r => (unmatched ? loose : data[row.dataset]).push(r));
+      }
     });
-    if (!data.dump.length || !data.target.length) {
+    if (!data.dump.length || !(data.target.length || loose.length)) {
       throw Object.assign(new Error('No data'), {help: 'No sales or target data has been uploaded yet.'});
     }
 
@@ -162,7 +165,7 @@
     };
     if (me.role !== 'admin') data.universe.forEach(r => {
       if (!r[0] || team.has(r[0]) || (viewer.role === 'dsr' && r[0] !== viewer.code)) return;
-      team.set(r[0], {code: r[0], name: r[1] || r[0], route: viewer.tsm || viewer.name, target: 0, sold: 0, visited: 0, shops: 0, productive: 0, calls: 0, goodCalls: 0, eco: 0, ecoGood: 0, own: new Set(), invoices: new Set(), lines: new Set()});
+      team.set(r[0], {code: r[0], name: (data.universe.find(u => u[0] === r[0] && u[1]) || [])[1] || r[0], route: viewer.tsm || viewer.name, target: 0, sold: 0, visited: 0, shops: 0, productive: 0, calls: 0, goodCalls: 0, eco: 0, ecoGood: 0, own: new Set(), invoices: new Set(), lines: new Set()});
     });
     data.universe.forEach(r => addName(r[0], r[1]));
     data.dump.forEach(r => addName(r[1], r[2]));
@@ -182,6 +185,9 @@
       return brands.get(name);
     };
 
+    // A target saved without a DSR code counts only when that DSR has no target of their own.
+    const hasTarget = new Set(data.target.map(r => byName.get(r[0])));
+    loose.forEach(r => { if (!hasTarget.has(byName.get(r[0]))) data.target.push(r); });
     let target = 0;
     data.target.forEach(r => {
       const person = team.get(byName.get(r[0]));
@@ -302,7 +308,7 @@
     if (worst && worst.gap > 0) fixes.push({icon: 'box', title: worst.name + ' is ' + worst.gap.toLocaleString('en-US') + ' cartons behind', detail: 'Biggest product gap this month', screen: 'reports'});
     if (behind && viewer.role !== 'dsr') fixes.push({icon: 'team', title: behind + (behind === 1 ? ' DSR is' : ' DSRs are') + ' behind', detail: 'See who needs support', screen: 'team'});
 
-    raw = {data, team, directory, baseline, stock, viewer, day, done, contact};
+    raw = {data, team, directory, baseline, stock, viewer, day, done, contact, names: byName};
     return {
       home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes, best},
       lists: {
@@ -653,5 +659,56 @@
     if (error) throw problem(/different/i.test(error.message) ? 'Choose a password that is different from the current one.' : 'Could not change the password: ' + error.message);
   }
 
-  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, stockRows, incentive, excel, changePassword, user: () => me, staff: () => staff};
+  // Admin: read a Salesflo report and describe it before anything is saved.
+  async function readSales(key, file) {
+    await loadReader();
+    await ready();
+    const rows = window.Uploads.standardise(key, await window.Uploads.readUpload(file)) || [];
+    if (!rows.length) throw problem('No data was found in this file. Check that you chose the right report.');
+    const groups = new Map(), column = key === 'dump' ? 1 : 0;
+    rows.forEach(r => {
+      const code = key === 'target' ? raw.names.get(r[0]) || 'TGT-' + r[0] : String(r[column] || '').trim();
+      if (!code) return;
+      if (!groups.has(code)) groups.set(code, []);
+      groups.get(code).push(r);
+    });
+    if (!groups.size) throw problem('No DSR codes were found in this file. Check that you chose the right report.');
+    const saved = await sb.from('app_data').select('dsr_code').eq('dataset', key);
+    if (saved.error) throw saved.error;
+
+    const whole = n => Math.round(n).toLocaleString('en-US'), sum = i => rows.reduce((a, r) => a + (Number(r[i]) || 0), 0);
+    const lines = [whole(rows.length) + ' rows for ' + groups.size + ' DSRs.'], warnings = [];
+    if (key === 'dump') {
+      const first = list => list.reduce((a, r) => !a || r[0] < a ? r[0] : a, ''), to = rows.reduce((a, r) => r[0] > a ? r[0] : a, '');
+      const month = to.slice(0, 7), inMonth = r => r[0].slice(0, 7) === month;
+      const from = first(rows.filter(inMonth)), before = first(raw.data.dump.filter(inMonth));
+      lines.push('Sales from ' + from + ' to ' + to + ', ' + whole(sum(10)) + ' cartons.');
+      if (to < raw.day) warnings.push('This file ends on ' + to + ', but the app already has sales to ' + raw.day + '.');
+      if (before && from > before) warnings.push('This file starts on ' + from + ', but the app has sales from ' + before + '. Saving removes the earlier days.');
+    }
+    if (key === 'target') {
+      lines.push('Total target ' + whole(sum(4)) + ' cartons.');
+      const lost = [...groups.keys()].filter(c => c.startsWith('TGT-')).length;
+      if (lost) warnings.push(lost + (lost === 1 ? ' name does' : ' names do') + ' not match any DSR in the app.');
+    }
+    const kept = saved.data.filter(r => r.dsr_code !== '__meta__' && !groups.has(r.dsr_code)).length;
+    if (kept) warnings.push(kept + (kept === 1 ? ' DSR is' : ' DSRs are') + ' not in this file and will keep the old data.');
+    return {key, file, groups, lines, warnings};
+  }
+
+  async function saveSales(upload) {
+    const rows = [...upload.groups].map(([dsr_code, payload]) => ({dsr_code, dataset: upload.key, payload}));
+    for (let i = 0; i < rows.length; i += 50) {
+      const {error} = await sb.from('app_data').upsert(rows.slice(i, i + 50), {onConflict: 'dsr_code,dataset'});
+      if (error) throw problem('Could not save everything: ' + error.message + '. Upload the same file again.');
+    }
+    cache = null;
+    if (upload.key !== 'universe') return '';
+    await load();
+    const found = await readOutlets(upload.file);
+    if (!found.phones && !found.places) return ' No phone numbers or locations were in this file, so the old ones stay.';
+    await saveContacts(found.groups);
+    return ' Also saved ' + found.phones.toLocaleString('en-US') + ' phone numbers and ' + found.places.toLocaleString('en-US') + ' locations.';
+  }
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, stockRows, incentive, excel, changePassword, readSales, saveSales, user: () => me, staff: () => staff};
 })();
