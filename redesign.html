@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#800000">
+<meta name="robots" content="noindex">
+<title>Bisconni Sales, new design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&display=swap">
+<style>
+:root{--brand:#800000;--brand-soft:#F8ECEC;--on-brand:#fff;--on-brand-2:#F3D9D9;--ink:#1C1B1F;--ink-2:#5C5A63;--mist:#F4F5F7;--line:#E1E1E6;--amber:#8A4B00;--amber-soft:#FDF0DC}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--mist);color:var(--ink);font:400 15px/1.45 Archivo,system-ui,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,p,dl,dd{margin:0}
+a,button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #6FA8E8;outline-offset:-3px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.top{background:var(--brand);color:var(--on-brand);padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+.top-in{display:flex;align-items:center;gap:12px}
+.top img{display:block;width:44px;height:44px;object-fit:contain}
+.top strong{display:block;font-weight:600;font-size:16px;line-height:1.3}
+.top span{font-size:13px;color:var(--on-brand-2)}
+.grow{flex:1;min-width:0}
+.icon-btn{width:48px;height:48px;border:0;background:none;display:grid;place-items:center;cursor:pointer;border-radius:10px}
+.icon-btn:active{background:#6A0000}
+
+.top-in,.wrap{max-width:560px;margin:0 auto}
+main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+.sample{background:var(--amber-soft);color:var(--amber);font-size:13px;text-align:center;padding:8px 16px}
+
+.pace{background:var(--brand);color:var(--on-brand);padding:10px 16px 18px}
+.pace h1{font-size:26px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.pace .sub{margin-top:4px;color:var(--on-brand-2)}
+.chart{position:relative;display:flex;align-items:flex-end;gap:3px;height:112px;margin-top:20px;cursor:pointer;touch-action:pan-y}
+.chart i{flex:1;background:#D99A9A;border-radius:2px 2px 0 0;min-height:4px}
+.chart i.empty{background:#A24A4A}
+.chart i.on{background:#fff}
+.chart b{position:absolute;left:0;right:0;border-top:1px dashed #fff;pointer-events:none}
+.axis{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;color:var(--on-brand-2)}
+.readout{margin-top:10px;font-weight:500;min-height:22px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-bottom:1px solid var(--line);padding:14px 16px}
+.stats dt{font-size:13px;color:var(--ink-2)}
+.stats dd{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+
+.fix h2{font-size:17px;font-weight:600;padding:22px 16px 10px}
+.list{background:#fff;border-block:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px;text-decoration:none;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row:active{background:var(--brand-soft)}
+.row>svg:first-child{color:var(--brand)}
+.row strong{display:block;font-weight:500}
+.row small{font-size:13px;color:var(--ink-2)}
+.row>svg:last-child{width:18px;height:18px;color:var(--ink-2)}
+.empty-note{padding:18px 16px;color:var(--ink-2)}
+
+.soon{padding:24px 16px}
+.soon h1{font-size:22px;font-weight:600;margin-bottom:6px}
+.soon p{color:var(--ink-2)}
+
+.menu{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.menu ul{list-style:none;display:flex;gap:2px;max-width:560px;margin:0 auto;padding:0}
+.menu li{flex:1}
+.menu a{display:grid;justify-items:center;gap:2px;padding:8px 0 6px;min-height:56px;border-radius:10px;text-decoration:none;font-size:12px;color:var(--ink-2)}
+.menu a[aria-current=page]{color:var(--brand);background:var(--brand-soft);font-weight:600}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+<symbol id="i-shops" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/></symbol>
+<symbol id="i-reports" viewBox="0 0 24 24"><path d="M5 20v-9M12 20V4M19 20v-6"/></symbol>
+<symbol id="i-team" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2.1.8 3.5 2.8 3.5 5.5"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5M19 4v4h-4"/></symbol>
+</svg>
+
+<header class="top"><div class="top-in">
+  <img src="icons/icon-192.png" width="44" height="44" alt="">
+  <div class="grow"><strong>Bisconni Sales</strong><span id="area">Loading</span></div>
+  <button class="icon-btn" id="refresh" type="button" aria-label="Refresh sales"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button>
+</div></header>
+
+<main>
+  <section data-screen="home">
+    <p class="sample" id="sample" hidden>Sample data, not real sales</p>
+    <div class="pace"><div class="wrap">
+      <h1 id="headline" aria-live="polite">Loading sales</h1>
+      <p class="sub" id="advice"></p>
+      <div id="chartBox" hidden>
+        <div class="chart" id="chart" role="slider" tabindex="0" aria-label="Sales by day"></div>
+        <div class="axis"><span id="first"></span><span id="line"></span><span id="last"></span></div>
+        <p class="readout" id="readout"></p>
+      </div>
+    </div></div>
+    <div id="details" hidden>
+      <dl class="stats wrap">
+        <div><dt>Sold</dt><dd id="sold"></dd></div>
+        <div><dt>Target</dt><dd id="target"></dd></div>
+        <div><dt>Achieved</dt><dd id="achieved"></dd></div>
+      </dl>
+      <div class="fix wrap"><h2>Fix today</h2><div class="list" id="fixes"></div></div>
+    </div>
+  </section>
+  <section class="soon wrap" data-screen="shops" hidden><h1>Shops</h1><p>This screen comes in step 2.</p></section>
+  <section class="soon wrap" data-screen="reports" hidden><h1>Reports</h1><p>This screen comes in step 2.</p></section>
+  <section class="soon wrap" data-screen="team" hidden><h1>Team</h1><p>This screen comes in step 3.</p></section>
+  <section class="soon wrap" data-screen="more" hidden><h1>More</h1><p>This screen comes in step 3.</p></section>
+</main>
+
+<nav class="menu" aria-label="Main menu"><ul>
+  <li><a href="#home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a></li>
+  <li><a href="#shops"><svg aria-hidden="true"><use href="#i-shops"/></svg>Shops</a></li>
+  <li><a href="#reports"><svg aria-hidden="true"><use href="#i-reports"/></svg>Reports</a></li>
+  <li><a href="#team"><svg aria-hidden="true"><use href="#i-team"/></svg>Team</a></li>
+  <li><a href="#more"><svg aria-hidden="true"><use href="#i-more"/></svg>More</a></li>
+</ul></nav>
+
+<script>
+const SAMPLE = {
+  sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
+  target: 12500, holidays: [],
+  soldByDay: {1:410,2:455,3:430,4:470,5:445,7:420,8:480,9:465,10:440,11:395,12:450,14:435,15:490,16:460,17:425,18:405,19:455,21:440,22:460,23:470,24:410},
+  fixes: [
+    {icon:'shops', title:'38 shops have not ordered', detail:'Call or visit them first', screen:'shops'},
+    {icon:'box', title:'Cream biscuits are at 61%', detail:'Lowest product group this month', screen:'reports'},
+    {icon:'team', title:'2 DSRs are behind pace', detail:'See who needs support', screen:'team'}
+  ]
+};
+
+// Step 2 of the connection: replace this with your Supabase query.
+async function getHomeData() { return SAMPLE; }
+
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const SVG = 'http://www.w3.org/2000/svg';
+
+function icon(name) {
+  const s = document.createElementNS(SVG, 'svg'), u = document.createElementNS(SVG, 'use');
+  s.setAttribute('aria-hidden', 'true');
+  u.setAttribute('href', '#i-' + name);
+  s.append(u);
+  return s;
+}
+
+function calculate(d) {
+  const days = new Date(d.year, d.month, 0).getDate();
+  const works = n => new Date(d.year, d.month - 1, n).getDay() !== 0 && !d.holidays.includes(n);
+  let total = 0, done = 0, sold = 0;
+  for (let n = 1; n <= days; n++) {
+    if (works(n)) { total++; if (n <= d.today) done++; }
+    sold += d.soldByDay[n] || 0;
+  }
+  const left = total - done;
+  return { days, works, left, sold, daily: d.target / total,
+    gap: sold - d.target * done / total,
+    needed: left ? Math.max(0, Math.ceil((d.target - sold) / left)) : 0 };
+}
+
+function showHome(d) {
+  const c = calculate(d), short = d.target - c.sold;
+  $('sample').hidden = !d.sample;
+  $('area').textContent = d.area;
+  $('headline').textContent = short <= 0 ? 'Target reached'
+    : Math.round(c.gap) < 0 ? fmt(-c.gap) + ' cartons behind pace'
+    : Math.round(c.gap) > 0 ? fmt(c.gap) + ' cartons ahead of pace' : 'Exactly on pace';
+  $('advice').textContent = short <= 0 ? fmt(-short) + ' cartons above target'
+    : c.left ? 'Sell ' + fmt(c.needed) + ' a day for ' + c.left + (c.left === 1 ? ' working day' : ' working days') + ' to reach target'
+    : 'Month closed ' + fmt(short) + ' cartons short of target';
+  $('sold').textContent = fmt(c.sold);
+  $('target').textContent = fmt(d.target);
+  $('achieved').textContent = (c.sold / d.target * 100).toFixed(1) + '%';
+  drawChart(d, c);
+
+  $('fixes').replaceChildren(...d.fixes.map(f => {
+    const a = document.createElement('a'), t = document.createElement('span');
+    const b = document.createElement('strong'), s = document.createElement('small');
+    a.className = 'row'; a.href = '#' + f.screen; t.className = 'grow';
+    b.textContent = f.title; s.textContent = f.detail;
+    t.append(b, s); a.append(icon(f.icon), t, icon('next'));
+    return a;
+  }));
+  if (!d.fixes.length) {
+    const p = document.createElement('p');
+    p.className = 'empty-note';
+    p.textContent = 'Nothing needs fixing. Continue with today\'s route.';
+    $('fixes').append(p);
+  }
+  $('chartBox').hidden = $('details').hidden = false;
+}
+
+function drawChart(d, c) {
+  const chart = $('chart'), bars = [];
+  const max = Math.max(c.daily, ...Object.values(d.soldByDay)) * 1.08;
+  const name = n => new Date(d.year, d.month - 1, n).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'});
+  const label = n => new Date(d.year, d.month - 1, n).toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+  for (let n = 1; n <= c.days; n++) {
+    const i = document.createElement('i'), v = d.soldByDay[n] || 0;
+    i.style.height = v / max * 100 + '%';
+    if (!v) i.className = 'empty';
+    bars.push(i);
+  }
+  const line = document.createElement('b');
+  line.style.bottom = c.daily / max * 100 + '%';
+  chart.replaceChildren(...bars, line);
+  $('first').textContent = label(1);
+  $('last').textContent = label(c.days);
+  $('line').textContent = 'Dashed line is ' + fmt(c.daily) + ' a day';
+
+  let day = d.today;
+  function select(n) {
+    day = Math.min(c.days, Math.max(1, n));
+    bars.forEach((b, i) => b.classList.toggle('on', i === day - 1));
+    const v = d.soldByDay[day];
+    const text = name(day) + ': ' + (v ? fmt(v) + ' cartons' : day > d.today ? 'still to come' : c.works(day) ? 'no sales recorded' : 'day off');
+    $('readout').textContent = text;
+    chart.setAttribute('aria-valuemin', 1);
+    chart.setAttribute('aria-valuemax', c.days);
+    chart.setAttribute('aria-valuenow', day);
+    chart.setAttribute('aria-valuetext', text);
+  }
+  const pick = e => { const r = chart.getBoundingClientRect(); select(Math.ceil((e.clientX - r.left) / r.width * c.days)); };
+  chart.onpointerdown = pick;
+  chart.onpointermove = e => { if (e.buttons) pick(e); };
+  chart.onkeydown = e => {
+    const step = {ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1}[e.key];
+    if (step) { e.preventDefault(); select(day + step); }
+  };
+  select(day);
+}
+
+async function loadHome() {
+  try { showHome(await getHomeData()); }
+  catch (err) {
+    $('headline').textContent = 'Sales could not load';
+    $('advice').textContent = 'Check your internet, then tap refresh.';
+    $('chartBox').hidden = $('details').hidden = true;
+  }
+}
+
+function openScreen() {
+  const all = [...document.querySelectorAll('[data-screen]')];
+  const want = location.hash.slice(1);
+  const id = all.some(s => s.dataset.screen === want) ? want : 'home';
+  all.forEach(s => { s.hidden = s.dataset.screen !== id; });
+  document.querySelectorAll('.menu a').forEach(a => {
+    if (a.hash === '#' + id) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener('hashchange', openScreen);
+$('refresh').addEventListener('click', loadHome);
+openScreen();
+loadHome();
+</script>
+</body>
+</html>
