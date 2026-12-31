@@ -12,7 +12,7 @@
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {storageKey: 'bisconni-redesign', persistSession: true, autoRefreshToken: true}
   });
-  let cache = null, cachedAt = 0;
+  let cache = null, cachedAt = 0, owners = new Map();
 
   const canon = s => { const k = String(s || '').trim(); return BRAND_ALIASES[k] || k; };
 
@@ -62,14 +62,14 @@
 
   async function build() {
     const [app, people, places] = await Promise.all([
-      sb.from('app_data').select('dsr_code, dataset, payload').in('dataset', ['dump', 'universe', 'target']),
+      sb.from('app_data').select('dsr_code, dataset, payload').in('dataset', ['dump', 'universe', 'target', 'shop_contacts']),
       sb.from('profiles').select('dsr_code, display_name, tsm').eq('role', 'dsr'),
       sb.from('dsr_locations').select('dsr_code, lat, lng, updated_at')
     ]);
     if (app.error) throw app.error;
     if (people.error) throw people.error;
 
-    const data = {dump: [], universe: [], target: []};
+    const data = {dump: [], universe: [], target: [], shop_contacts: []};
     app.data.forEach(row => {
       if (Array.isArray(row.payload)) row.payload.forEach(r => data[row.dataset].push(r));
     });
@@ -77,6 +77,10 @@
       throw Object.assign(new Error('No data'), {help: 'No sales or target data has been uploaded yet.'});
     }
 
+    owners = new Map(data.universe.map(r => [String(r[2]).trim(), r[0]]));
+    const towns = new Map(data.universe.map(r => [r[2], r[6]]));
+    const contacts = new Map(data.shop_contacts.map(r => [r[0], {phone: r[1] || '', location: r[2] ? r[2] + ',' + r[3] : ''}]));
+    const contact = code => contacts.get(String(code).trim()) || {phone: '', location: ''};
     const team = new Map(), byName = new Map();
     people.data.forEach(p => {
       if (!p.dsr_code) return;
@@ -130,7 +134,7 @@
       b.sold += ctn;
       bought.add(r[3]);
       if (r[0] === day) {
-        const shop = today.get(r[3]) || {name: r[4] || r[3], pjp: r[6], ctn: 0};
+        const shop = today.get(r[3]) || {code: r[3], dsr: person.name, name: r[4] || r[3], pjp: r[6], ctn: 0};
         shop.ctn += ctn;
         b.day += ctn;
         today.set(r[3], shop);
@@ -149,7 +153,7 @@
       person.shops++;
       if (bought.has(r[2])) { person.visited++; return; }
       const place = [r[4], r[6]].filter(Boolean).join(', ');
-      noOrder.push({name: r[3] || r[2], detail: place + (last.has(r[2]) ? ', last order ' + label(last.get(r[2])) : ''), phone: '', location: ''});
+      noOrder.push({name: r[3] || r[2], detail: place + (last.has(r[2]) ? ', last order ' + label(last.get(r[2])) : ''), ...contact(r[2]), dsr: person.name, town: r[6] || ''});
     });
     noOrder.sort((a, b) => a.detail.localeCompare(b.detail) || a.name.localeCompare(b.name));
 
@@ -175,12 +179,106 @@
       lists: {
         dayLabel: label(day), noOrder, team: members,
         today: [...today.values()].filter(s => s.ctn > 0).sort((a, b) => b.ctn - a.ctn)
-          .map(s => ({name: s.name, detail: (s.pjp ? s.pjp + ', ' : '') + s.ctn.toFixed(1) + ' cartons', phone: '', location: ''})),
+          .map(s => ({name: s.name, detail: (s.pjp ? s.pjp + ', ' : '') + s.ctn.toFixed(1) + ' cartons', ...contact(s.code), dsr: s.dsr, town: towns.get(s.code) || ''})),
         month: products.map(b => ({name: b.name, target: b.target, sold: b.sold})),
         day: products.map(b => ({name: b.name, target: b.target / total, sold: b.day}))
       }
     };
   }
 
-  window.Live = {signedIn, signIn, signOut, load};
+  const problem = text => Object.assign(new Error(text), {help: text});
+
+  function loadReader() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+      s.onload = ok;
+      s.onerror = () => { s.remove(); fail(problem('The Excel reader could not load. Check your internet and try again.')); };
+      document.head.append(s);
+    });
+  }
+
+  function cleanPhone(value) {
+    for (const part of String(value == null ? '' : value).split(/[\/,;|]|\s{2,}/)) {
+      let d = part.replace(/\D/g, '').replace(/^00/, '');
+      if (d.startsWith('92') && d.length >= 11) d = d.slice(2);
+      d = '0' + d.replace(/^0+/, '');
+      if (/^0\d{9,10}$/.test(d) && !/^0(\d)\1+$/.test(d)) return d;
+    }
+    return '';
+  }
+
+  function cleanPlace(a, b) {
+    let lat = parseFloat(a), lng = parseFloat(b);
+    if (lat > 59 && lng < 40) { const swap = lat; lat = lng; lng = swap; }
+    return lat > 23 && lat < 38 && lng > 60 && lng < 79 ? [Number(lat.toFixed(6)), Number(lng.toFixed(6))] : null;
+  }
+
+  // Reads the outlet list and finds the phone and location columns by their headings.
+  async function readOutlets(file) {
+    await loadReader();
+    if (!owners.size) await load();
+    const book = window.XLSX.read(await file.arrayBuffer(), {type: 'array'});
+    const tidy = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const isCode = k => /^(store|outlet|shop|customer)(code|id|no)$/.test(k);
+    let rows = null, top = -1;
+    for (const name of book.SheetNames) {
+      const sheet = window.XLSX.utils.sheet_to_json(book.Sheets[name], {header: 1, raw: true, defval: ''});
+      top = sheet.slice(0, 20).findIndex(line => line.some(h => isCode(tidy(h))));
+      if (top >= 0) { rows = sheet; break; }
+    }
+    if (!rows) throw problem('This does not look like the outlet list. No Store Code column was found.');
+
+    const heads = rows[top].map(h => String(h).trim()), keys = heads.map(tidy), body = rows.slice(top + 1);
+    const find = test => keys.map((k, i) => test(k) ? i : -1).filter(i => i >= 0);
+    const matches = i => body.filter(r => owners.has(String(r[i]).trim())).length;
+    const code = find(isCode).sort((a, b) => matches(b) - matches(a))[0];
+    const phoneCols = find(k => /phone|mobile|cell|contact|whatsapp/.test(k) && !/person|name|email|type|status|date|verif|booker|dsr|distributor|tsm|cnic/.test(k));
+    const lat = keys.findIndex(k => /latitude/.test(k) || /^(store|outlet|shop|gps|geo)?lat$/.test(k));
+    const lng = keys.findIndex(k => /longitude/.test(k) || /^(store|outlet|shop|gps|geo)?(lng|lon|long)$/.test(k));
+    const pair = lat >= 0 && lng >= 0 && lat !== lng;
+    const placeCols = find(k => /location|coordinate|latlng|latlong|latitude|geo|gps|map/.test(k));
+
+    const groups = new Map(), seen = new Set(), phoneFrom = new Set(), placeFrom = new Set();
+    let total = 0, unknown = 0, phones = 0, places = 0;
+    body.forEach(r => {
+      const shop = String(r[code]).trim();
+      if (!shop || seen.has(shop)) return;
+      seen.add(shop);
+      total++;
+      const dsr = owners.get(shop);
+      if (!dsr) { unknown++; return; }
+      let phone = '', spot = null;
+      for (const i of phoneCols) {
+        phone = cleanPhone(r[i]);
+        if (phone) { phones++; phoneFrom.add(heads[i]); break; }
+      }
+      if (pair) spot = cleanPlace(r[lat], r[lng]);
+      if (spot) placeFrom.add(heads[lat] + ' and ' + heads[lng]);
+      else {
+        for (const i of placeCols) {
+          const m = String(r[i]).match(/(-?\d{1,3}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/);
+          spot = m && cleanPlace(m[1], m[2]);
+          if (spot) { placeFrom.add(heads[i]); break; }
+        }
+      }
+      if (spot) places++;
+      if (!phone && !spot) return;
+      if (!groups.has(dsr)) groups.set(dsr, []);
+      groups.get(dsr).push([shop, phone, spot ? spot[0] : '', spot ? spot[1] : '']);
+    });
+    return {total, unknown, phones, places, heads: heads.filter(Boolean), phoneFrom: [...phoneFrom], placeFrom: [...placeFrom], groups};
+  }
+
+  async function saveContacts(groups) {
+    const rows = [...groups].map(([dsr_code, payload]) => ({dsr_code, dataset: 'shop_contacts', payload}));
+    for (let i = 0; i < rows.length; i += 50) {
+      const {error} = await sb.from('app_data').upsert(rows.slice(i, i + 50), {onConflict: 'dsr_code,dataset'});
+      if (error) throw problem('Could not save: ' + error.message);
+    }
+    cache = null;
+  }
+
+  window.Live = {signedIn, signIn, signOut, load, readOutlets, saveContacts};
 })();

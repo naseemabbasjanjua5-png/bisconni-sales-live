@@ -121,6 +121,11 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 .toast{position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:528px;margin:0 auto;padding:12px 16px;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
 .toast:empty{padding:0}
 .side{display:grid;gap:4px;justify-items:end}
+.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 16px 14px}
+.filters label,.pick{font-size:13px;color:var(--ink-2)}
+.filters select{display:block;width:100%;min-height:48px;margin-top:4px;padding:0 10px;border:1px solid #C9C9D0;border-radius:12px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
+.pick{display:block;margin:4px 16px 8px}
+.pick input{display:block;width:100%;margin-top:6px;padding:14px;border:1px solid #C9C9D0;border-radius:12px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -182,6 +187,10 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <button type="button" data-pick="shops:today" aria-pressed="false">Ordered today</button>
     </div>
     <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="shopSearch" type="search" placeholder="Search shop or route" aria-label="Search shop or route" autocomplete="off"></label>
+    <div class="filters" id="shopFilters" hidden>
+      <label>DSR<select id="shopDsr"></select></label>
+      <label>Town<select id="shopTown"></select></label>
+    </div>
     <div class="list" id="shopList"></div>
     <p class="note" id="shopNote" aria-live="polite">Loading shops</p>
     <button class="wide-btn" id="shopMore" type="button" hidden>Show more shops</button>
@@ -217,6 +226,13 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
     </div>
     <div id="moreList"></div>
   </section>
+  <section class="page wrap" data-screen="upload" hidden>
+    <h1>Upload outlet list</h1>
+    <p class="note">Choose the Salesflo outlet list. The app finds the phone and location columns by itself. Sales and targets do not change.</p>
+    <label class="pick">Excel or CSV file<input id="outletFile" type="file" accept=".xlsx,.xls,.xlsb,.csv"></label>
+    <p class="note" id="outletNote" aria-live="polite"></p>
+    <button class="wide-btn main" id="outletSave" type="button" hidden>Save to app</button>
+  </section>
   <section data-screen="login" hidden>
     <div class="login-top"><img src="icons/icon-512.png" width="128" height="128" alt=""><p>Bisconni Sales</p></div>
     <p class="sample">Preview for Admin only. The current app has not changed.</p>
@@ -244,7 +260,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=1"></script>
+<script src="redesign-data.js?v=2"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -418,7 +434,13 @@ function drawShops() {
   document.querySelector('[data-pick="shops:noOrder"]').textContent = 'No order (' + lists.noOrder.length + ')';
   document.querySelector('[data-pick="shops:today"]').textContent = 'Ordered ' + (lists.dayLabel || 'today') + ' (' + lists.today.length + ')';
   const words = $('shopSearch').value.trim().toLowerCase();
-  const found = lists[view.shops].filter(s => (s.name + ' ' + s.detail).toLowerCase().includes(words));
+  const all = lists[view.shops];
+  fillSelect('shopDsr', 'All DSRs', all.map(s => s.dsr));
+  const dsr = $('shopDsr').value;
+  fillSelect('shopTown', 'All towns', all.filter(s => !dsr || s.dsr === dsr).map(s => s.town));
+  const town = $('shopTown').value;
+  $('shopFilters').hidden = !all.some(s => s.dsr);
+  const found = all.filter(s => (!dsr || s.dsr === dsr) && (!town || s.town === town) && (s.name + ' ' + s.detail + ' ' + (s.dsr || '')).toLowerCase().includes(words));
   const visible = found.slice(0, view.shown);
   $('shopList').hidden = !visible.length;
   $('shopList').replaceChildren(...visible.map(s => {
@@ -427,7 +449,7 @@ function drawShops() {
     row.append(text);
     if (s.phone) row.append(action('phone', 'Call ' + s.name, 'tel:' + s.phone.replace(/[^\d+]/g, '')));
     if (s.location) {
-      const map = action('pin', 'Directions to ' + s.name, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.location));
+      const map = action('pin', 'Directions to ' + s.name, 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(s.location));
       map.target = '_blank';
       map.rel = 'noopener';
       row.append(map);
@@ -569,7 +591,7 @@ const MORE = [
   {title: 'Admin', admin: true, rows: [
     ['team', 'App users', 'Who can sign in'],
     ['device', 'Registered phones', 'Reset a locked phone'],
-    ['upload', 'Upload sales files', 'Add the latest Salesflo files'],
+    ['upload', 'Upload outlet list', 'Add shop phone numbers and locations'],
     ['clock', 'Route history', 'Where each DSR went']]},
   {title: 'Your account', rows: [
     ['finger', 'Fingerprint login', 'Sign in without a password'],
@@ -595,6 +617,7 @@ function drawMore() {
       row.append(icon(iconName), text, icon('next'));
       row.addEventListener('click', () => {
         if (iconName === 'out') leave();
+        else if (iconName === 'upload') location.hash = 'upload';
         else toast(title + ' will open here when the real app is connected.');
       });
       list.append(row);
@@ -636,6 +659,53 @@ $('loginForm').addEventListener('submit', e => {
 $('viewSample').addEventListener('click', () => enter('sample'));
 drawMore();
 
+function fillSelect(id, first, values) {
+  const box = $(id), keep = box.value;
+  const names = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  box.replaceChildren(new Option(first, ''), ...names.map(v => new Option(v, v)));
+  box.value = names.includes(keep) ? keep : '';
+}
+['shopDsr', 'shopTown'].forEach(id => $(id).addEventListener('change', () => { view.shown = 10; drawShops(); }));
+
+let outlets = null;
+$('outletFile').addEventListener('change', async () => {
+  const file = $('outletFile').files[0], note = $('outletNote');
+  outlets = null;
+  $('outletSave').hidden = true;
+  if (!file) return;
+  if (mode !== 'live') { note.textContent = 'Sign in as Admin to upload a file.'; return; }
+  note.textContent = 'Reading the file';
+  try {
+    const r = await Live.readOutlets(file);
+    if (!r.phones && !r.places) {
+      note.textContent = 'No phone numbers or locations were found for your shops. Columns in this file: ' + r.heads.join(', ');
+      return;
+    }
+    outlets = r;
+    note.textContent = fmt(r.total) + ' shops in the file. Found ' + fmt(r.phones) + ' phone numbers'
+      + (r.phoneFrom.length ? ' (' + r.phoneFrom.join(', ') + ')' : '') + ' and ' + fmt(r.places) + ' locations'
+      + (r.placeFrom.length ? ' (' + r.placeFrom.join(', ') + ')' : '') + '.'
+      + (r.unknown ? ' ' + fmt(r.unknown) + ' shops are not in the current list and will be skipped.' : '');
+    $('outletSave').hidden = false;
+  } catch (err) {
+    note.textContent = err.help || 'This file could not be read. Try the Excel file again.';
+  }
+});
+$('outletSave').addEventListener('click', async () => {
+  if (!outlets) return;
+  $('outletSave').hidden = true;
+  $('outletNote').textContent = 'Saving';
+  try {
+    await Live.saveContacts(outlets.groups);
+    outlets = null;
+    $('outletFile').value = '';
+    $('outletNote').textContent = 'Saved. Open Shops to call or get directions.';
+    loadLists();
+  } catch (err) {
+    $('outletSave').hidden = false;
+    $('outletNote').textContent = err.help || 'Could not save. Check your internet and try again.';
+  }
+});
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
   const want = location.hash.slice(1);
@@ -643,7 +713,7 @@ function openScreen() {
   all.forEach(s => { s.hidden = s.dataset.screen !== id; });
   document.body.classList.toggle('signed-out', id === 'login');
   document.querySelectorAll('.menu a').forEach(a => {
-    if (a.hash === '#' + id) a.setAttribute('aria-current', 'page');
+    if (a.hash === '#' + (id === 'upload' ? 'more' : id)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);
