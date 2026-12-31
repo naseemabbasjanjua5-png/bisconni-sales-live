@@ -167,6 +167,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4H5v16h9M10 12h10M17 9l3 3-3 3"/></symbol>
 <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/></symbol>
 <symbol id="i-target" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4zM4 7V6a2 2 0 0 1 2-2h10v3M16 13.5h.5"/></symbol>
 </svg>
 
 <header class="top"><div class="top-in">
@@ -224,12 +225,16 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
     <div class="list" id="reportList"></div>
     <p class="note" id="reportNote">Loading report</p>
     <button class="wide-btn main" id="shareReport" type="button">Share report</button>
+    <button class="wide-btn" id="excelBtn" type="button">Download Excel</button>
     <p class="note" id="shareNote" aria-live="polite"></p>
     <h2>More reports</h2>
     <div class="list">
       <a class="row" href="#ranks"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span class="grow"><strong>Best DSR and leaderboard</strong><small>Ranking for every area</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#daily"><svg aria-hidden="true"><use href="#i-target"/></svg><span class="grow"><strong>Daily target</strong><small>Cartons needed each day</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#visits" data-no-dsr><svg aria-hidden="true"><use href="#i-clock"/></svg><span class="grow"><strong>Visit time</strong><small>First and last location, field hours</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+      <a class="row" href="#coverage"><svg aria-hidden="true"><use href="#i-pin"/></svg><span class="grow"><strong>Route coverage</strong><small>Planned shops visited on a day</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+      <a class="row" href="#stock"><svg aria-hidden="true"><use href="#i-box"/></svg><span class="grow"><strong>Stock</strong><small>Low stock and end stock</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+      <a class="row" href="#incentive"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="grow"><strong>Incentive</strong><small>Earned so far this month</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
     </div>
   </section>
   <section class="page wrap" data-screen="team" hidden>
@@ -313,6 +318,41 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
     <div class="list" id="visitList"></div>
     <p class="note" id="visitNote" aria-live="polite">Loading visit times</p>
   </section>
+  <section class="page wrap" data-screen="coverage" hidden>
+    <h1>Route coverage</h1>
+    <label class="pick">Date<input id="coverDate" type="date"></label>
+    <p class="big-line" id="coverHead"></p>
+    <p class="note" id="coverNote" aria-live="polite">Loading route coverage</p>
+    <div class="list" id="coverList"></div>
+  </section>
+  <section class="page wrap" data-screen="stock" hidden>
+    <h1>Stock</h1>
+    <div class="seg" id="stockTabs">
+      <button type="button" data-pick="stock:alerts" aria-pressed="true">Stock alerts</button>
+      <button type="button" data-pick="stock:end" aria-pressed="false">End stock</button>
+    </div>
+    <label class="pick">Distributor<select id="stockDist"></select></label>
+    <p class="note" id="stockNote" aria-live="polite">Loading stock</p>
+    <div class="list" id="stockList"></div>
+  </section>
+  <section class="page wrap" data-screen="incentive" hidden>
+    <h1>Incentive</h1>
+    <label class="pick" id="incentiveBox">Show<select id="incentiveWho"></select></label>
+    <p class="big-line" id="incentiveHead"></p>
+    <p class="note" id="incentiveNote" aria-live="polite">Working out incentives</p>
+    <div class="list" id="incentiveList"></div>
+  </section>
+  <section class="page wrap" data-screen="password" hidden>
+    <form class="login-form" id="passForm" novalidate>
+      <h1>Change password</h1>
+      <label for="newPass">New password, at least 8 characters</label>
+      <div class="field"><input id="newPass" type="password" autocomplete="new-password" aria-describedby="passNote"></div>
+      <label for="newPass2">Type it again</label>
+      <div class="field"><input id="newPass2" type="password" autocomplete="new-password" aria-describedby="passNote"></div>
+      <p class="error" id="passNote" aria-live="polite"></p>
+      <button class="wide-btn main" type="submit">Change password</button>
+    </form>
+  </section>
   <section data-screen="login" hidden>
     <div class="login-top"><img src="icons/icon-512.png" width="128" height="128" alt=""><p>Bisconni Sales</p></div>
     <p class="sample">New design preview. The current app has not changed.</p>
@@ -347,7 +387,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=6"></script>
+<script src="redesign-data.js?v=7"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -622,7 +662,7 @@ document.querySelectorAll('[data-pick]').forEach(button => {
     view[screen] = choice;
     button.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
     view.shown = 10;
-    ({shops: drawShops, reports: drawReports, team: drawTeam, role: drawRole, users: drawUsers, cat: drawCatalogue})[screen]();
+    ({shops: drawShops, reports: drawReports, team: drawTeam, role: drawRole, users: drawUsers, cat: drawCatalogue, stock: drawStock})[screen]();
   });
 });
 $('shopSearch').addEventListener('input', () => { view.shown = 10; drawShops(); });
@@ -715,6 +755,7 @@ function drawMore() {
         else if (iconName === 'team') location.hash = 'users';
         else if (iconName === 'book') location.hash = 'catalogue';
         else if (iconName === 'clock') location.hash = 'route';
+        else if (iconName === 'lock') location.hash = 'password';
         else toast(title + ' will open here when the real app is connected.');
       });
       list.append(row);
@@ -1168,6 +1209,132 @@ async function openVisits() {
   }
 }
 $('visitDate').addEventListener('change', openVisits);
+async function openCoverage() {
+  if (mode !== 'live') { $('coverNote').textContent = 'Sign in to see route coverage.'; return; }
+  if (!$('coverDate').value) $('coverDate').value = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Karachi'});
+  const date = $('coverDate').value;
+  $('coverNote').textContent = 'Loading route coverage';
+  try {
+    const rows = await Live.coverage(date);
+    if (date !== $('coverDate').value) return;
+    const planned = rows.reduce((a, r) => a + r.planned, 0), visited = rows.reduce((a, r) => a + r.visited, 0);
+    rows.sort((a, b) => a.visited / a.planned - b.visited / b.planned || a.name.localeCompare(b.name));
+    $('coverHead').textContent = planned ? fmt(visited) + ' of ' + fmt(planned) + ' shops visited' : '';
+    $('coverNote').textContent = planned ? 'A shop counts as visited when an MVR is saved for it.' : 'No planned shops were found for this day.';
+    $('coverList').hidden = !rows.length;
+    $('coverList').replaceChildren(...rows.map(r => {
+      const box = make('details', 'person'), head = make('summary'), text = make('span', 'grow'), shops = make('div', 'skus');
+      text.append(make('strong', '', r.name), make('small', '', r.visited + ' of ' + r.planned + ' shops'));
+      head.append(text, make('span', 'pct', (100 * r.visited / r.planned).toFixed(0) + '%'), icon('next'));
+      [...r.shops].sort((a, b) => a.done - b.done || a.name.localeCompare(b.name)).forEach(s => {
+        const row = make('div', 'sku'), info = make('span', 'grow');
+        info.append(make('strong', '', s.name), make('small', '', s.detail));
+        row.append(info, make('span', s.done ? 'tag' : 'tag low', s.done ? 'Visited' : 'Pending'));
+        shops.append(row);
+      });
+      box.append(head, shops);
+      return box;
+    }));
+  } catch (err) {
+    $('coverNote').textContent = 'Route coverage could not load. Check your internet and open this screen again.';
+  }
+}
+$('coverDate').addEventListener('change', openCoverage);
+
+let stockData = null;
+async function openStock() {
+  if (mode !== 'live') { $('stockNote').textContent = 'Sign in to see stock.'; return; }
+  try {
+    stockData = await Live.stockRows();
+    drawStock();
+  } catch (err) {
+    $('stockNote').textContent = 'Stock could not load. Check your internet and open this screen again.';
+  }
+}
+function drawStock() {
+  if (!stockData) { $('stockList').hidden = true; $('stockNote').textContent = 'Stock has not been uploaded yet.'; return; }
+  const alerts = stockData.alerts.length > 0, end = !alerts || view.stock === 'end';
+  $('stockTabs').hidden = !alerts;
+  const all = end ? stockData.closing : stockData.alerts;
+  fillSelect('stockDist', 'All distributors', all.map(s => s.dist));
+  const dist = $('stockDist').value, rows = all.filter(s => !dist || s.dist === dist);
+  $('stockList').hidden = !rows.length;
+  $('stockList').replaceChildren(...rows.map(s => {
+    const row = make('div', 'row'), text = make('span', 'grow'), side = make('span', 'side');
+    text.append(make('strong', '', s.brand), make('small', '', end ? s.dist : s.dist + ', ' + (s.shortage > 0 ? s.shortage.toFixed(1) + ' cartons short' : s.left.toFixed(1) + ' cartons left')));
+    if (end) side.append(make('span', 'pct', s.ctn.toFixed(1)), make('small', '', 'cartons'));
+    else side.append(make('span', s.level < 2 ? 'tag low' : 'tag', ['Critical', 'Low', 'OK'][s.level]), make('small', '', s.cover === null ? 'No sales' : s.cover.toFixed(1) + ' days left'));
+    row.append(text, side);
+    return row;
+  }));
+  $('stockNote').textContent = end ? 'End stock on ' + (stockData.closingDate || 'the latest upload') + '.'
+    : 'Critical is under 2 days of stock and low is under 7. Receiving counted to ' + (stockData.receivingDate || 'the latest upload') + '.';
+}
+$('stockDist').addEventListener('change', drawStock);
+
+let incentives = [];
+async function openIncentive() {
+  if (mode !== 'live') { $('incentiveNote').textContent = 'Sign in to see incentives.'; return; }
+  $('incentiveNote').textContent = 'Working out incentives';
+  try {
+    await loadFile('incentive.js?v=1');
+    incentives = await Live.incentive();
+    const box = $('incentiveWho'), keep = box.value;
+    box.replaceChildren(...incentives.map(p => new Option(p.group + ': ' + p.name, p.group + '|' + p.name)));
+    if ([...box.options].some(o => o.value === keep)) box.value = keep;
+    $('incentiveBox').hidden = incentives.length < 2;
+    drawIncentive();
+  } catch (err) {
+    $('incentiveNote').textContent = 'Incentives could not load. Check your internet and open this screen again.';
+  }
+}
+function drawIncentive() {
+  const p = incentives[$('incentiveWho').selectedIndex];
+  if (!p) { $('incentiveNote').textContent = 'No incentive data yet.'; return; }
+  const names = {YES: 'Earned', NO: 'Missed', 'In-progress': 'In progress'};
+  $('incentiveHead').textContent = rupees(p.total) + ' earned so far';
+  $('incentiveNote').textContent = 'Based on sales to ' + ((lists && lists.dayLabel) || 'the latest day') + '. Final payment is confirmed by the company.';
+  $('incentiveList').replaceChildren(...p.items.map(i => {
+    const box = make('div', 'prod'), top = make('div', 'line'), end = make('div', 'line');
+    top.append(make('strong', '', i.item), make('span', 'pct', rupees(i.earned || 0)));
+    end.append(make('small', '', 'Now ' + i.current + ', needed ' + i.required), make('span', i.status === 'YES' ? 'tag' : 'tag low', names[i.status] || i.status));
+    box.append(top, make('small', '', i.criteria + (i.amount ? ', worth ' + rupees(i.amount) : '')), end);
+    return box;
+  }));
+}
+$('incentiveWho').addEventListener('change', drawIncentive);
+
+$('excelBtn').addEventListener('click', async () => {
+  if (mode !== 'live') { $('shareNote').textContent = 'Sign in to download the Excel file.'; return; }
+  $('excelBtn').disabled = true;
+  $('shareNote').textContent = 'Preparing the Excel file';
+  try {
+    await Live.excel();
+    $('shareNote').textContent = 'Excel file ready. Look in your Downloads.';
+  } catch (err) {
+    $('shareNote').textContent = err.help || 'The Excel file could not be made. Try again.';
+  } finally {
+    $('excelBtn').disabled = false;
+  }
+});
+
+$('passForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const first = $('newPass').value, note = $('passNote');
+  if (mode !== 'live') { note.textContent = 'Sign in first.'; return; }
+  if (first.length < 8) { note.textContent = 'Use at least 8 characters.'; $('newPass').focus(); return; }
+  if (first !== $('newPass2').value) { note.textContent = 'The two passwords do not match.'; $('newPass2').focus(); return; }
+  note.textContent = 'Saving';
+  try {
+    await Live.changePassword(first);
+    $('passForm').reset();
+    note.textContent = '';
+    toast('Password changed.');
+  } catch (err) {
+    note.textContent = err.help || 'Could not change the password. Check your internet and try again.';
+  }
+});
+
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
   const want = location.hash.slice(1);
@@ -1180,8 +1347,11 @@ function openScreen() {
   if (id === 'catalogue') loadCatalogue();
   if (id === 'route') openRoute();
   if (id === 'visits') openVisits();
+  if (id === 'coverage') openCoverage();
+  if (id === 'stock') openStock();
+  if (id === 'incentive') openIncentive();
   document.querySelectorAll('.menu a').forEach(a => {
-    if (a.hash === '#' + (['upload', 'users', 'route', 'catalogue'].includes(id) ? 'more' : ['ranks', 'daily', 'visits'].includes(id) ? 'reports' : id)) a.setAttribute('aria-current', 'page');
+    if (a.hash === '#' + (['upload', 'users', 'route', 'catalogue', 'password'].includes(id) ? 'more' : ['ranks', 'daily', 'visits', 'coverage', 'stock', 'incentive'].includes(id) ? 'reports' : id)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);

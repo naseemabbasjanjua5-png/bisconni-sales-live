@@ -14,7 +14,7 @@
   });
   const LOCK_ADMIN = false; // Set to true when this page replaces the current app.
   const PUBLISH_RANKS = false; // Set to true when this page replaces the current app.
-  let cache = null, cachedAt = 0, owners = new Map(), me = null, scope = null, staff = [], field = [], published = false;
+  let cache = null, cachedAt = 0, owners = new Map(), me = null, scope = null, staff = [], field = [], published = false, raw = null;
 
   const canon = s => { const k = String(s || '').trim(); return BRAND_ALIASES[k] || k; };
 
@@ -118,7 +118,7 @@
     const viewer = scope || {role: me.role, tsm: me.tsm, code: me.dsr_code, name: me.display_name || me.username};
     const inScope = (code, tsm) => viewer.role === 'admin' || (viewer.role === 'tsm' ? tsm === viewer.tsm : code === viewer.code);
     const [app, people, places, board] = await Promise.all([
-      sb.from('app_data').select('dsr_code, dataset, payload').in('dataset', ['dump', 'universe', 'target', 'shop_contacts', 'kpi', 'penetration', 'fieldtime']),
+      sb.from('app_data').select('dsr_code, dataset, payload').in('dataset', ['dump', 'universe', 'target', 'shop_contacts', 'kpi', 'penetration', 'fieldtime', 'sku_bill_baseline', 'stock']),
       sb.from('profiles').select('dsr_code, display_name, tsm').eq('role', 'dsr'),
       sb.from('dsr_locations').select('dsr_code, lat, lng, updated_at'),
       sb.from('best_dsr_public').select('payload, updated_at').eq('id', 1).maybeSingle()
@@ -128,8 +128,15 @@
     if (me.role === 'admin') staff = people.data.filter(p => p.dsr_code).map(p => ({code: p.dsr_code, name: p.display_name || p.dsr_code, tsm: p.tsm || ''}));
 
     const data = {dump: [], universe: [], target: [], shop_contacts: [], kpi: [], penetration: [], fieldtime: []};
+    const baseline = {dsr: {}, tsm: {}, area: {}}, directory = [];
+    let stock = null;
     app.data.forEach(row => {
-      if (Array.isArray(row.payload)) row.payload.forEach(r => data[row.dataset].push(r));
+      const value = row.payload;
+      if (row.dataset === 'stock') stock = value;
+      else if (row.dataset === 'sku_bill_baseline') {
+        if (row.dsr_code !== '__meta__') baseline.dsr[row.dsr_code] = value;
+        else if (value) { baseline.tsm = value.tsm || {}; baseline.area = value.area || {}; }
+      } else if (Array.isArray(value)) value.forEach(r => data[row.dataset].push(r));
     });
     if (!data.dump.length || !data.target.length) {
       throw Object.assign(new Error('No data'), {help: 'No sales or target data has been uploaded yet.'});
@@ -144,10 +151,14 @@
       if (!p.dsr_code || !inScope(p.dsr_code, p.tsm)) return;
       team.set(p.dsr_code, {code: p.dsr_code, name: p.display_name || p.dsr_code, route: p.tsm || 'No TSM', target: 0, sold: 0, visited: 0, shops: 0, productive: 0, calls: 0, goodCalls: 0, eco: 0, ecoGood: 0, own: new Set(), invoices: new Set(), lines: new Set()});
       byName.set(normName(p.display_name), p.dsr_code);
+      directory.push({dsr: p.dsr_code, name: p.display_name || '', tsm: p.tsm || ''});
     });
     const addName = (code, name) => {
       const key = normName(name);
-      if (key && team.has(code) && !byName.has(key)) byName.set(key, code);
+      if (key && team.has(code) && !byName.has(key)) {
+        byName.set(key, code);
+        directory.push({dsr: code, name, tsm: team.get(code).route});
+      }
     };
     if (me.role !== 'admin') data.universe.forEach(r => {
       if (!r[0] || team.has(r[0]) || (viewer.role === 'dsr' && r[0] !== viewer.code)) return;
@@ -219,7 +230,7 @@
       if (person.own.has(r[2])) person.productive++;
       if (bought.has(r[2])) { person.visited++; return; }
       const place = [r[4], r[6]].filter(Boolean).join(', ');
-      noOrder.push({name: r[3] || r[2], detail: place + (last.has(r[2]) ? ', last order ' + label(last.get(r[2])) : ''), ...contact(r[2]), dsr: person.name, town: r[6] || ''});
+      noOrder.push({name: r[3] || r[2], detail: place + (last.has(r[2]) ? ', last order ' + label(last.get(r[2])) : ''), ...contact(r[2]), dsr: person.name, town: r[6] || '', code: r[2], pjp: r[4] || '', channel: r[5] || ''});
     });
     noOrder.sort((a, b) => a.detail.localeCompare(b.detail) || a.name.localeCompare(b.name));
 
@@ -291,6 +302,7 @@
     if (worst && worst.gap > 0) fixes.push({icon: 'box', title: worst.name + ' is ' + worst.gap.toLocaleString('en-US') + ' cartons behind', detail: 'Biggest product gap this month', screen: 'reports'});
     if (behind && viewer.role !== 'dsr') fixes.push({icon: 'team', title: behind + (behind === 1 ? ' DSR is' : ' DSRs are') + ' behind', detail: 'See who needs support', screen: 'team'});
 
+    raw = {data, team, directory, baseline, stock, viewer, day, done, contact};
     return {
       home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes, best},
       lists: {
@@ -525,5 +537,114 @@
       return {name: p.name, route: p.route, first: first.data.length ? first.data[0].recorded_at : '', last: last.data.length ? last.data[0].recorded_at : '', updates: first.count || 0, hours: mine.length ? hours : null};
     }));
   }
-  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, user: () => me, staff: () => staff};
+  const ready = () => cache || load();
+  const weekday = iso => new Date(iso + 'T00:00:00Z').getUTCDay();
+  const pjpKey = v => String(v || '').replace(/\s+/g, ' ').trim().toUpperCase();
+
+  // Shops on a DSR's route for one date: the route from the latest earlier sales day with the same weekday.
+  function routeShops(code, date) {
+    const sales = raw.data.dump.filter(r => r[1] === code && r[0] < date && weekday(r[0]) === weekday(date));
+    const last = sales.reduce((a, r) => r[0] > a ? r[0] : a, '');
+    const rows = sales.filter(r => r[0] === last), shops = raw.data.universe.filter(r => r[0] === code);
+    let keys = new Set(rows.map(r => pjpKey(r[6])).filter(k => k && !/^UN[ -]?PLANNED/.test(k)));
+    if (!shops.some(r => keys.has(pjpKey(r[4])))) {
+      const sold = new Set(rows.map(r => r[3]));
+      keys = new Set(shops.filter(r => sold.has(r[2])).map(r => pjpKey(r[4])));
+    }
+    return shops.filter(r => keys.has(pjpKey(r[4])));
+  }
+
+  async function coverage(date) {
+    await ready();
+    const visited = new Set();
+    for (let i = 0; ; i += 1000) {
+      let ask = sb.from('mvr_visits').select('dsr_code, shop_code').eq('visit_date', date);
+      if (raw.viewer.role === 'dsr') ask = ask.eq('dsr_code', raw.viewer.code);
+      const {data, error} = await ask.order('created_at').range(i, i + 999);
+      if (error) throw error;
+      data.forEach(v => visited.add(v.dsr_code + '|' + v.shop_code));
+      if (data.length < 1000) break;
+    }
+    return [...raw.team.values()].map(p => {
+      const shops = routeShops(p.code, date).map(r => ({name: r[3] || r[2], detail: [r[4], r[6]].filter(Boolean).join(', '), done: visited.has(p.code + '|' + r[2])}));
+      return {name: p.name, planned: shops.length, visited: shops.filter(s => s.done).length, shops};
+    }).filter(p => p.planned);
+  }
+
+  async function stockRows() {
+    await ready();
+    const {data, team, stock, viewer, day, done} = raw;
+    if (!stock) return null;
+    const dist = new Map(), sold = new Map(), month = day.slice(0, 7);
+    data.universe.forEach(r => { if (team.has(r[0]) && r[8] && !dist.has(r[0])) dist.set(r[0], r[8]); });
+    data.dump.forEach(r => { if (team.has(r[1]) && r[13] && !dist.has(r[1])) dist.set(r[1], r[13]); });
+    data.dump.forEach(r => {
+      if (!team.has(r[1]) || r[0].slice(0, 7) !== month) return;
+      const key = dist.get(r[1]) + '|' + canon(r[8]);
+      sold.set(key, (sold.get(key) || 0) + (Number(r[10]) || 0));
+    });
+    const end = stock.closing || {}, open = stock.opening || {}, closing = [], alerts = [];
+    new Set(dist.values()).forEach(name => {
+      Object.entries((end.rows || {})[name] || {}).forEach(([brand, ctn]) => closing.push({brand, dist: name, ctn: Number(ctn) || 0}));
+      const start = (open.rows || {})[name];
+      if (!start) return;
+      const extra = [...sold].filter(([key, ctn]) => ctn > 0 && key.startsWith(name + '|')).map(([key]) => key.slice(name.length + 1));
+      new Set([...Object.keys(start), ...extra]).forEach(brand => {
+        const line = start[brand] || {}, opening = Math.max(0, Number(line.o) || 0), received = Number(line.r) || 0;
+        const out = sold.get(name + '|' + brand) || 0, rest = opening + received - out, daily = out / Math.max(1, done);
+        const cover = rest < 0 ? 0 : daily > 0 ? rest / daily : null;
+        alerts.push({brand, dist: name, opening, received, sold: out, left: Math.max(0, rest), shortage: Math.max(0, -rest), cover, level: cover === null || cover >= 7 ? 2 : cover < 2 ? 0 : 1});
+      });
+    });
+    closing.sort((a, b) => a.brand.localeCompare(b.brand) || a.dist.localeCompare(b.dist));
+    alerts.sort((a, b) => a.level - b.level || (a.cover === null ? 1e9 : a.cover) - (b.cover === null ? 1e9 : b.cover) || a.brand.localeCompare(b.brand));
+    // One DSR's sales are not the distributor's full sales, so DSRs see end stock only.
+    return {closing, alerts: viewer.role === 'dsr' ? [] : alerts, closingDate: end.date || '', receivingDate: open.receivingDate || open.date || ''};
+  }
+
+  async function incentive() {
+    await ready();
+    const {data, team, directory, baseline, viewer, day} = raw, I = window.Incentive, list = [];
+    I.setBaseline(baseline);
+    const people = [...team.values()].filter(p => p.target || p.sold || p.shops).sort((a, b) => a.name.localeCompare(b.name));
+    const codes = people.map(p => p.code);
+    if (viewer.role === 'admin') {
+      list.push({group: 'Area', name: 'All areas', ...I.team(data, directory, codes, day, baseline.area.AREA, I.ASM_AMOUNTS)});
+      [...new Set(people.map(p => p.route))].filter(n => n !== 'No TSM').sort().forEach(tsm => {
+        const own = people.filter(p => p.route === tsm).map(p => p.code);
+        list.push({group: 'TSM', name: tsm, ...I.team(data, directory, own, day, baseline.tsm[tsm], I.TSM_AMOUNTS)});
+      });
+    }
+    if (viewer.role === 'tsm') list.push({group: 'TSM', name: viewer.name, ...I.team(data, directory, codes, day, baseline.tsm[viewer.tsm], I.TSM_AMOUNTS)});
+    people.forEach(p => list.push({group: 'DSR', name: p.name, ...I.dsr(data, directory, p.code, day)}));
+    return list;
+  }
+
+  async function excel() {
+    await loadReader();
+    const {home, lists} = await ready(), X = window.XLSX, book = X.utils.book_new();
+    const two = n => Math.round((Number(n) || 0) * 100) / 100, one = n => Math.round((Number(n) || 0) * 10) / 10;
+    const add = (name, head, rows) => X.utils.book_append_sheet(book, X.utils.aoa_to_sheet([head, ...rows]), name);
+    add('DSR', ['DSR', 'Team', 'Target CTN', 'Ach CTN', 'Ach %', 'Universe', 'Prod MTD', 'Zero Purchase MTD', 'CP %', 'LPPC', 'Strike %'],
+      lists.team.map(p => [p.name, p.route, two(p.target), two(p.sold), one(p.kpi.ach), p.shops, p.productive, p.shops - p.productive, one(p.kpi.cp), two(p.kpi.lppc), one(p.kpi.strike)]));
+    add('Brands', ['Brand', 'Target CTN', 'Ach CTN', 'Remaining CTN', 'Ach %'],
+      lists.month.map(b => [b.name, two(b.target), two(b.sold), two(Math.max(0, b.target - b.sold)), b.target ? one(100 * b.sold / b.target) : '']));
+    add('Zero purchase', ['Shop Name', 'Code', 'PJP', 'Channel', 'Town', 'DSR'], lists.noOrder.map(s => [s.name, s.code, s.pjp, s.channel, s.town, s.dsr]));
+    add('Leaderboard', ['Area', 'Rank', 'DSR', 'Score', 'Ach %', 'CP %', 'UP %', 'LPPC', 'Strike %'],
+      lists.ranks.areas.flatMap(a => lists.ranks.belts[a].map((r, i) => {
+        const k = r.kpi || {};
+        return [a, r.rank || i + 1, r.name, one(r.score), one(k.ach), one(k.cp), one(k.up), two(k.lppc), one(k.strike)];
+      })));
+    const s = await stockRows();
+    if (s && s.alerts.length) add('Stock', ['Brand', 'Distributor', 'Opening CTN', 'Receiving CTN', 'Secondary Sale CTN', 'Closing Stock CTN', 'Shortage CTN', 'Cover Days'],
+      s.alerts.map(a => [a.brand, a.dist, two(a.opening), two(a.received), two(a.sold), two(a.left), two(a.shortage), a.cover === null ? '' : one(a.cover)]));
+    X.writeFile(book, 'Bisconni_' + home.year + '-' + String(home.month).padStart(2, '0') + '.xlsx');
+  }
+
+  async function changePassword(password) {
+    const {error} = await sb.auth.updateUser({password});
+    if (error) throw problem(/different/i.test(error.message) ? 'Choose a password that is different from the current one.' : 'Could not change the password: ' + error.message);
+  }
+
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, stockRows, incentive, excel, changePassword, user: () => me, staff: () => staff};
 })();
