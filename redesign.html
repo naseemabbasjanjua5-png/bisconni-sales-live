@@ -149,6 +149,11 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 .yn{display:flex;gap:6px}
 .yn button{min-width:58px;min-height:44px;border:1px solid #C9C9D0;border-radius:10px;background:#fff;cursor:pointer}
 .yn button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.group{background:#fff;border-block:1px solid var(--line);margin-bottom:14px}
+.group:last-child{border-bottom:1px solid var(--line)}
+.group .seg{margin-top:4px}
+.group .list{border-bottom:0}
+.bar.up i{background:var(--brand)}
 </style>
 </head>
 <body>
@@ -226,13 +231,17 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
   </section>
   <section class="page wrap" data-screen="reports" hidden>
     <p class="sample" data-sample hidden>Sample data, not real sales</p>
-    <h1>Target and sales</h1>
+    <h1>Reports</h1>
+    <details class="person group" id="productBox">
+      <summary><span class="grow"><strong>Target and sales</strong><small id="productSum">Loading report</small></span><span class="side"><span class="pct" id="productPct"></span><span class="tag" id="productTag" hidden></span></span><svg aria-hidden="true"><use href="#i-next"/></svg></summary>
     <div class="seg">
       <button type="button" data-pick="reports:day" aria-pressed="false">Today</button>
       <button type="button" data-pick="reports:month" aria-pressed="true">This month</button>
+      <button type="button" data-pick="reports:up" aria-pressed="false">UP %</button>
     </div>
     <div class="list" id="reportList"></div>
     <p class="note" id="reportNote">Loading report</p>
+    </details>
     <button class="wide-btn main" id="shareReport" type="button">Share report</button>
     <button class="wide-btn" id="excelBtn" type="button">Download Excel</button>
     <p class="note" id="shareNote" aria-live="polite"></p>
@@ -445,7 +454,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=9"></script>
+<script src="redesign-data.js?v=10"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -659,6 +668,13 @@ function drawReports() {
   const month = view.reports === 'month', c = calculate(homeData);
   const pace = month ? 1 - c.left * c.daily / homeData.target : 1;
   document.querySelector('[data-pick="reports:day"]').textContent = lists.dayLabel || 'Today';
+  const allGap = Math.round(c.gap), tag = $('productTag');
+  $('productSum').textContent = fmt(c.sold) + ' of ' + fmt(homeData.target) + ' cartons ' + (lists.dayLabel ? 'to ' + lists.dayLabel : 'this month');
+  $('productPct').textContent = percent({target: homeData.target, sold: c.sold});
+  tag.hidden = false;
+  tag.className = allGap < 0 ? 'tag low' : 'tag';
+  tag.textContent = allGap === 0 ? 'On target' : fmt(Math.abs(allGap)) + (allGap < 0 ? ' behind' : ' ahead');
+  if (view.reports === 'up') { drawBrandUp(); return; }
   $('reportList').replaceChildren(...lists[view.reports].map(p => {
     const gap = Math.round(p.sold - p.target * pace), low = gap < 0;
     const box = make('div', 'prod'), top = make('div', 'line'), end = make('div', 'line');
@@ -681,13 +697,30 @@ function drawReports() {
     : 'Compared with the full target.';
 }
 
+const upOf = p => lists.universe ? 100 * (p.shops || 0) / lists.universe : 0;
+function drawBrandUp() {
+  const rows = lists.universe ? lists.month : [];
+  $('reportList').replaceChildren(...rows.map(p => {
+    const box = make('div', 'prod'), top = make('div', 'line'), end = make('div', 'line'), bar = make('div', 'bar up'), fill = make('i');
+    top.append(make('strong', '', p.name), make('span', 'pct', upOf(p).toFixed(1) + '%'));
+    fill.style.width = Math.min(100, upOf(p)) + '%';
+    bar.append(fill);
+    end.append(make('small', '', fmt(p.shops) + ' of ' + fmt(lists.universe) + ' shops'), make('small', '', fmt(Math.max(0, lists.universe - p.shops)) + ' shops left'));
+    box.append(top, bar, end);
+    return box;
+  }));
+  $('reportNote').textContent = rows.length ? 'UP % is the share of your shops that bought the brand this month.' : 'Sign in to see UP %.';
+}
+
 async function shareReport() {
   if (!lists || !homeData) return;
-  const month = view.reports === 'month';
+  const month = view.reports !== 'day';
   const date = new Date(homeData.year, homeData.month - 1, homeData.today).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'});
   const text = ['Bisconni Sales, ' + homeData.area + (homeData.sample ? ' (sample data)' : ''),
     (month ? 'Month to ' : '') + date,
-    ...lists[view.reports].map(p => p.name + ': ' + fmt(p.sold) + ' of ' + fmt(p.target) + ' cartons (' + percent(p) + ')')].join('\n');
+    ...(view.reports === 'up'
+      ? lists.month.map(p => p.name + ': UP ' + upOf(p).toFixed(1) + '% (' + fmt(p.shops || 0) + ' of ' + fmt(lists.universe || 0) + ' shops)')
+      : lists[view.reports].map(p => p.name + ': ' + fmt(p.sold) + ' of ' + fmt(p.target) + ' cartons (' + percent(p) + ')'))].join('\n');
   $('shareNote').textContent = '';
   try {
     if (navigator.share) { await navigator.share({text}); return; }
@@ -710,7 +743,7 @@ async function loadLists() {
     drawRanks();
     drawDaily();
   } catch (err) {
-    $('shopNote').textContent = $('reportNote').textContent = $('teamNote').textContent = err.help || 'Could not load. Check your internet, then tap refresh.';
+    $('shopNote').textContent = $('reportNote').textContent = $('productSum').textContent = $('teamNote').textContent = err.help || 'Could not load. Check your internet, then tap refresh.';
   }
 }
 
