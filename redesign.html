@@ -120,6 +120,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 .error{min-height:22px;padding:0 16px 10px;color:#A32D2D;font-size:14px}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:528px;margin:0 auto;padding:12px 16px;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
 .toast:empty{padding:0}
+.side{display:grid;gap:4px;justify-items:end}
 </style>
 </head>
 <body>
@@ -218,7 +219,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
   </section>
   <section data-screen="login" hidden>
     <div class="login-top"><img src="icons/icon-512.png" width="128" height="128" alt=""><p>Bisconni Sales</p></div>
-    <p class="sample">Preview only. Do not type your real password.</p>
+    <p class="sample">Preview for Admin only. The current app has not changed.</p>
     <form class="login-form" id="loginForm" novalidate>
       <h1>Sign in</h1>
       <label for="loginUser">User name</label>
@@ -227,7 +228,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <div class="field"><input id="loginPass" type="password" autocomplete="new-password" aria-describedby="loginError"><button type="button" id="showPass" aria-controls="loginPass">Show</button></div>
       <p class="error" id="loginError" aria-live="polite"></p>
       <button class="wide-btn main" type="submit">Sign in</button>
-      <button class="wide-btn" type="button" id="fingerLogin">Use fingerprint</button>
+      <button class="wide-btn" type="button" id="viewSample">View sample data</button>
       <p class="note">Each account works on one phone. If you changed your phone, ask your admin to reset it.</p>
     </form>
   </section>
@@ -242,11 +243,13 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
   <li><a href="#more"><svg aria-hidden="true"><use href="#i-more"/></svg>More</a></li>
 </ul></nav>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="redesign-data.js?v=1"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
   target: 12500, holidays: [],
-  soldByDay: {1:410,2:455,3:430,4:470,5:445,7:420,8:480,9:465,10:440,11:395,12:450,14:435,15:490,16:460,17:425,18:405,19:455,21:440,22:460,23:470,24:410},
+  soldByDay: {1:410,2:455,3:430,5:470,6:445,7:420,8:480,9:465,10:440,12:395,13:450,14:435,15:490,16:460,17:425,19:405,20:455,21:440,22:460,23:470,24:410},
   fixes: [
     {icon:'shops', title:'38 shops have not ordered', detail:'Call or visit them first', screen:'shops'},
     {icon:'box', title:'Cream biscuits are at 61%', detail:'Lowest product group this month', screen:'reports'},
@@ -254,8 +257,8 @@ const SAMPLE = {
   ]
 };
 
-// Step 2 of the connection: replace this with your Supabase query.
-async function getHomeData() { return SAMPLE; }
+let mode = 'login', busy = false;
+async function getHomeData() { return mode === 'live' ? (await Live.load()).home : SAMPLE; }
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -271,7 +274,7 @@ function icon(name) {
 
 function calculate(d) {
   const days = new Date(d.year, d.month, 0).getDate();
-  const works = n => new Date(d.year, d.month - 1, n).getDay() !== 0 && !d.holidays.includes(n);
+  const works = n => new Date(d.year, d.month - 1, n).getDay() !== 5 && !d.holidays.includes(n);
   let total = 0, done = 0, sold = 0;
   for (let n = 1; n <= days; n++) {
     if (works(n)) { total++; if (n <= d.today) done++; }
@@ -287,12 +290,12 @@ function showHome(d) {
   const c = calculate(d), short = d.target - c.sold;
   $('sample').hidden = !d.sample;
   $('area').textContent = d.area;
-  $('headline').textContent = short <= 0 ? 'Target reached'
+  $('headline').textContent = short <= 0 ? 'Target reached' : !c.left ? 'Month closed at ' + (c.sold / d.target * 100).toFixed(1) + '%'
     : Math.round(c.gap) < 0 ? fmt(-c.gap) + ' cartons behind pace'
     : Math.round(c.gap) > 0 ? fmt(c.gap) + ' cartons ahead of pace' : 'Exactly on pace';
   $('advice').textContent = short <= 0 ? fmt(-short) + ' cartons above target'
     : c.left ? 'Sell ' + fmt(c.needed) + ' a day for ' + c.left + (c.left === 1 ? ' working day' : ' working days') + ' to reach target'
-    : 'Month closed ' + fmt(short) + ' cartons short of target';
+    : fmt(short) + ' cartons short of target';
   $('sold').textContent = fmt(c.sold);
   $('target').textContent = fmt(d.target);
   $('achieved').textContent = (c.sold / d.target * 100).toFixed(1) + '%';
@@ -359,7 +362,7 @@ async function loadHome() {
   try { showHome(await getHomeData()); }
   catch (err) {
     $('headline').textContent = 'Sales could not load';
-    $('advice').textContent = 'Check your internet, then tap refresh.';
+    $('advice').textContent = err.help || 'Check your internet, then tap refresh.';
     $('chartBox').hidden = $('details').hidden = true;
   }
 }
@@ -390,8 +393,7 @@ const SAMPLE_LISTS = {
   ]
 };
 
-// Later: replace this with your Supabase query.
-async function getListData() { return SAMPLE_LISTS; }
+async function getListData() { return mode === 'live' ? (await Live.load()).lists : SAMPLE_LISTS; }
 
 const view = {shops: 'noOrder', reports: 'month', shown: 10};
 let lists = null, homeData = null;
@@ -414,7 +416,7 @@ function action(iconName, label, href) {
 function drawShops() {
   if (!lists) return;
   document.querySelector('[data-pick="shops:noOrder"]').textContent = 'No order (' + lists.noOrder.length + ')';
-  document.querySelector('[data-pick="shops:today"]').textContent = 'Ordered today (' + lists.today.length + ')';
+  document.querySelector('[data-pick="shops:today"]').textContent = 'Ordered ' + (lists.dayLabel || 'today') + ' (' + lists.today.length + ')';
   const words = $('shopSearch').value.trim().toLowerCase();
   const found = lists[view.shops].filter(s => (s.name + ' ' + s.detail).toLowerCase().includes(words));
   const visible = found.slice(0, view.shown);
@@ -437,18 +439,19 @@ function drawShops() {
   $('shopMore').hidden = visible.length >= found.length;
 }
 
-function percent(p) { return (p.target ? p.sold / p.target * 100 : 0).toFixed(1) + '%'; }
+function percent(p) { return p.target ? (p.sold / p.target * 100).toFixed(1) + '%' : 'No target'; }
 
 function drawReports() {
   if (!lists || !homeData) return;
   const month = view.reports === 'month', c = calculate(homeData);
   const pace = month ? 1 - c.left * c.daily / homeData.target : 1;
+  document.querySelector('[data-pick="reports:day"]').textContent = lists.dayLabel || 'Today';
   $('reportList').replaceChildren(...lists[view.reports].map(p => {
     const gap = Math.round(p.sold - p.target * pace), low = gap < 0;
     const box = make('div', 'prod'), top = make('div', 'line'), end = make('div', 'line');
     const bar = make('div', low ? 'bar low' : 'bar'), fill = make('i');
     top.append(make('strong', '', p.name), make('span', 'pct', percent(p)));
-    fill.style.width = Math.min(100, parseFloat(percent(p))) + '%';
+    fill.style.width = (p.target ? Math.max(0, Math.min(100, p.sold / p.target * 100)) : 0) + '%';
     bar.append(fill);
     if (pace < 1) {
       const mark = make('b');
@@ -470,7 +473,7 @@ async function shareReport() {
   const month = view.reports === 'month';
   const date = new Date(homeData.year, homeData.month - 1, homeData.today).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'});
   const text = ['Bisconni Sales, ' + homeData.area + (homeData.sample ? ' (sample data)' : ''),
-    (month ? 'This month to ' : 'Today, ') + date,
+    (month ? 'Month to ' : '') + date,
     ...lists[view.reports].map(p => p.name + ': ' + fmt(p.sold) + ' of ' + fmt(p.target) + ' cartons (' + percent(p) + ')')].join('\n');
   $('shareNote').textContent = '';
   try {
@@ -492,7 +495,7 @@ async function loadLists() {
     drawReports();
     drawTeam();
   } catch (err) {
-    $('shopNote').textContent = $('reportNote').textContent = 'Could not load. Check your internet, then tap refresh.';
+    $('shopNote').textContent = $('reportNote').textContent = $('teamNote').textContent = err.help || 'Could not load. Check your internet, then tap refresh.';
   }
 }
 
@@ -509,7 +512,6 @@ $('shopSearch').addEventListener('input', () => { view.shown = 10; drawShops(); 
 $('shopMore').addEventListener('click', () => { view.shown += 20; drawShops(); });
 $('shareReport').addEventListener('click', shareReport);
 $('refresh').addEventListener('click', loadLists);
-loadLists();
 
 SAMPLE_LISTS.team = [
   {name: 'Sample DSR 1', route: 'Route 1', target: 3125, sold: 2750, visited: 26, shops: 30, onRoute: true, seen: '4:52 pm', phone: '0000000000', location: 'Lahore, Pakistan'},
@@ -536,10 +538,12 @@ function drawTeam() {
     box.open = open.has(p.name);
     const avatar = make('span', 'avatar', p.name.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase());
     avatar.setAttribute('aria-hidden', 'true');
-    text.append(make('strong', '', p.name), make('small', '', p.route + (p.onRoute ? ', on route' : ', not started')));
-    head.append(avatar, text, make('span', low ? 'tag low' : 'tag', percent(p) + (low ? ' behind' : ' on pace')), icon('next'));
+    text.append(make('strong', '', p.name), make('small', '', p.route + (p.onRoute ? ', location on' : ', location off')));
+    const side = make('span', 'side');
+    side.append(make('span', 'pct', percent(p)), make('span', low ? 'tag low' : 'tag', low ? 'Behind' : 'On pace'));
+    head.append(avatar, text, side, icon('next'));
     fact('Sold', fmt(p.sold) + ' of ' + fmt(p.target));
-    fact('Shops visited today', p.visited + ' of ' + p.shops);
+    fact('Shops ordered this month', p.visited + ' of ' + p.shops);
     fact('Last location', p.seen || 'Not shared yet');
     const acts = make('div', 'acts');
     if (p.phone) acts.append(action('phone', 'Call ' + p.name, 'tel:' + p.phone.replace(/[^\d+]/g, '')));
@@ -554,7 +558,7 @@ function drawTeam() {
     return box;
   }));
   $('teamNote').textContent = team.length
-    ? team.filter(p => p.onRoute).length + ' of ' + team.length + ' DSRs are on route. Location is shared from 9 am to 6 pm only.'
+    ? team.filter(p => p.onRoute).length + ' of ' + team.length + ' DSRs are sharing location now. Location is shared from 9 am to 6 pm only.'
     : 'No DSRs in this team yet.';
 }
 
@@ -590,7 +594,7 @@ function drawMore() {
       text.append(make('strong', '', title), make('small', '', detail));
       row.append(icon(iconName), text, icon('next'));
       row.addEventListener('click', () => {
-        if (iconName === 'out') location.hash = 'login';
+        if (iconName === 'out') leave();
         else toast(title + ' will open here when the real app is connected.');
       });
       list.append(row);
@@ -616,16 +620,26 @@ $('loginForm').addEventListener('submit', e => {
     $(missing).focus();
     return;
   }
-  $('loginForm').reset();
-  location.hash = 'home';
+  if (busy) return;
+  busy = true;
+  $('loginError').textContent = 'Signing in';
+  Live.signIn($('loginUser').value, $('loginPass').value)
+    .catch(() => 'Could not sign in. Check your internet and try again.')
+    .then(problem => {
+      busy = false;
+      $('loginError').textContent = problem;
+      if (problem) return;
+      $('loginForm').reset();
+      enter('live');
+    });
 });
-$('fingerLogin').addEventListener('click', () => { location.hash = 'home'; });
+$('viewSample').addEventListener('click', () => enter('sample'));
 drawMore();
 
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
   const want = location.hash.slice(1);
-  const id = all.some(s => s.dataset.screen === want) ? want : 'home';
+  const id = mode === 'login' ? 'login' : want !== 'login' && all.some(s => s.dataset.screen === want) ? want : 'home';
   all.forEach(s => { s.hidden = s.dataset.screen !== id; });
   document.body.classList.toggle('signed-out', id === 'login');
   document.querySelectorAll('.menu a').forEach(a => {
@@ -637,8 +651,22 @@ function openScreen() {
 
 window.addEventListener('hashchange', openScreen);
 $('refresh').addEventListener('click', loadHome);
+function enter(next) {
+  mode = next;
+  if (!location.hash || location.hash === '#login') location.hash = 'home';
+  openScreen();
+  loadHome();
+  loadLists();
+}
+async function leave() {
+  if (mode === 'live') await Live.signOut();
+  location.hash = 'login';
+  location.reload();
+}
 openScreen();
-loadHome();
+(async () => {
+  try { if (await Live.signedIn()) enter('live'); } catch (err) { /* stay on the sign-in screen */ }
+})();
 </script>
 </body>
 </html>
