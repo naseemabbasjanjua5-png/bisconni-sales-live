@@ -82,6 +82,7 @@
   }
 
   async function signOut() {
+    stopSharing();
     cache = null;
     me = null;
     scope = null;
@@ -339,5 +340,103 @@
     cache = null;
   }
 
-  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, user: () => me, staff: () => staff};
+  // DSR live location. Same tables and hours as the current app.
+  let hours = {start: 9, end: 18}, timer = null, watchId = null, lastSent = 0, sharing = false, report = () => {};
+
+  function pktHour() {
+    return Number(new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Karachi', hour: 'numeric', hour12: false}).format(new Date())) % 24;
+  }
+
+  async function startSharing(onChange) {
+    stopSharing();
+    if (!me || me.role !== 'dsr' || !me.dsr_code) return;
+    report = onChange;
+    const {data} = await sb.from('app_settings').select('settings').limit(1).maybeSingle();
+    const s = (data && data.settings) || {};
+    if (Number.isFinite(s.trackStart) && Number.isFinite(s.trackEnd)) hours = {start: s.trackStart, end: s.trackEnd};
+    if (!me) return;
+    tick();
+    timer = setInterval(tick, 30000);
+  }
+
+  function tick() {
+    const h = pktHour(), open = h >= hours.start && h < hours.end;
+    if (open && !sharing) begin();
+    if (!open) { if (sharing) halt(); report('off', hours); }
+  }
+
+  async function begin() {
+    sharing = true;
+    report('waiting', hours);
+    const name = String(me.username).replace(/^@/, ''), code = me.dsr_code, full = me.display_name || name;
+    const {data} = await sb.auth.getSession();
+    if (!sharing) return;
+    const bridge = window.AndroidBridge;
+    if (bridge && typeof bridge.startLocationSharing === 'function' && data.session) {
+      bridge.startLocationSharing(name, code, full, data.session.access_token, data.session.refresh_token, SUPABASE_URL, SUPABASE_ANON_KEY);
+      report('on', hours);
+      return;
+    }
+    if (!navigator.geolocation) { report('denied', hours); return; }
+    watchId = navigator.geolocation.watchPosition(async pos => {
+      if (!sharing || Date.now() - lastSent < 55000) return;
+      lastSent = Date.now();
+      const {latitude: lat, longitude: lng} = pos.coords, accuracy = pos.coords.accuracy || null;
+      const saved = await sb.from('dsr_location_history').insert({dsr_code: code, username: name, lat, lng, accuracy});
+      let failed = saved.error;
+      if (accuracy && accuracy <= 100) {
+        const live = await sb.from('dsr_locations').upsert({
+          dsr_code: code, username: name, display_name: full, lat, lng, accuracy, updated_at: new Date().toISOString()
+        }, {onConflict: 'dsr_code'});
+        failed = failed || live.error;
+      }
+      if (sharing) report(failed ? 'waiting' : 'on', hours);
+    }, err => report(err.code === 1 ? 'denied' : 'waiting', hours), {enableHighAccuracy: true, maximumAge: 30000, timeout: 20000});
+  }
+
+  function halt() {
+    sharing = false;
+    lastSent = 0;
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.stopLocationSharing === 'function') window.AndroidBridge.stopLocationSharing();
+    } catch (err) { console.warn('Could not stop location sharing', err); }
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+
+  function stopSharing() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    if (sharing) halt();
+  }
+
+  // Admin: app users and their registered phones.
+  async function users() {
+    const [all, phones, asks, use] = await Promise.all([
+      sb.from('profiles').select('user_id, username, display_name, role, tsm, dsr_code').order('role').order('display_name'),
+      sb.from('dsr_devices').select('*'),
+      sb.from('device_reset_requests').select('*'),
+      sb.from('app_activity').select('*')
+    ]);
+    const failed = all.error || phones.error || asks.error;
+    if (failed) throw failed;
+    const index = result => new Map((result.data || []).map(r => [r.user_id, r]));
+    const phone = index(phones), ask = index(asks), activity = index(use);
+    return all.data.map(p => ({...p, phone: phone.get(p.user_id) || null, request: ask.get(p.user_id) || null, activity: activity.get(p.user_id) || null}));
+  }
+
+  async function rejectPhone(id) {
+    const {error} = await sb.from('device_reset_requests').delete().eq('user_id', id);
+    if (error) throw problem('Could not reject: ' + error.message);
+  }
+
+  async function unlockPhone(id) {
+    const {error} = await sb.from('dsr_devices').delete().eq('user_id', id);
+    if (error) throw problem('Could not unlock: ' + error.message);
+    await rejectPhone(id);
+    const left = await sb.from('dsr_devices').select('user_id').eq('user_id', id);
+    if (left.error || left.data.length) throw problem('The phone is still registered. Check that this account has Admin rights.');
+  }
+
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, user: () => me, staff: () => staff};
 })();
