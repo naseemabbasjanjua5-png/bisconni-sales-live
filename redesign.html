@@ -89,6 +89,37 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .bar b{position:absolute;top:-4px;width:2px;height:18px;background:var(--ink)}
 .tag{font-size:12px;padding:3px 8px;border-radius:4px;background:#E3F3EA;color:#1B6B45;white-space:nowrap}
 .tag.low{background:var(--amber-soft);color:var(--amber)}
+.act.blank{visibility:hidden}
+.page h2{font-size:15px;font-weight:600;padding:20px 16px 8px}
+button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+.person{border-bottom:1px solid var(--line)}
+.person:last-child{border-bottom:0}
+.person summary{display:flex;align-items:center;gap:14px;min-height:72px;padding:12px 16px;cursor:pointer;list-style:none}
+.person summary::-webkit-details-marker{display:none}
+.person strong{display:block;font-weight:500}
+.person small{font-size:13px;color:var(--ink-2)}
+.person summary>svg{width:18px;height:18px;color:var(--ink-2)}
+.person[open] summary>svg{transform:rotate(90deg)}
+.avatar{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-size:14px;font-weight:600}
+.facts{padding:0 16px 16px 70px}
+.facts .line{padding:6px 0;font-size:14px}
+.facts .line span:first-child{color:var(--ink-2)}
+.acts{display:flex;gap:10px;margin-top:10px}
+.role-dsr [data-admin],.role-dsr .menu li:nth-child(4),.role-dsr #fixes a[href="#team"]{display:none}
+.signed-out .top,.signed-out .menu{display:none}
+.login-top{background:var(--brand);padding:calc(48px + env(safe-area-inset-top)) 16px 36px;text-align:center}
+.login-top img{display:block;width:128px;height:128px;margin:0 auto;object-fit:contain}
+.login-top p{color:var(--on-brand);font-size:18px;font-weight:600}
+.login-form{max-width:420px;margin:0 auto;padding:24px 0}
+.login-form h1{font-size:24px;font-weight:600;padding:0 16px 14px}
+.login-form label{display:block;padding:0 16px 6px;font-weight:500}
+.field{display:flex;margin:0 16px 16px;background:#fff;border:1px solid #C9C9D0;border-radius:12px;overflow:hidden}
+.field:focus-within{outline:3px solid #6FA8E8;outline-offset:-1px}
+.field input{flex:1;min-width:0;min-height:52px;padding:0 14px;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)}
+.field button{min-width:68px;border:0;background:none;color:var(--brand);font-weight:600;cursor:pointer}
+.error{min-height:22px;padding:0 16px 10px;color:#A32D2D;font-size:14px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:528px;margin:0 auto;padding:12px 16px;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
+.toast:empty{padding:0}
 </style>
 </head>
 <body>
@@ -105,6 +136,14 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <symbol id="i-search" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></symbol>
 <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10"/></symbol>
+<symbol id="i-device" viewBox="0 0 24 24"><path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M4 17v3h16v-3M12 16V4M7 9l5-5 5 5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M4 17v3h16v-3M12 4v12M7 11l5 5 5-5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></symbol>
+<symbol id="i-finger" viewBox="0 0 24 24"><path d="M12 11v3a8 8 0 0 1-1 4M8 15v-4a4 4 0 0 1 8 0v2a12 12 0 0 1-.5 4M5 13v-2a7 7 0 0 1 14 0v3"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4H5v16h9M10 12h10M17 9l3 3-3 3"/></symbol>
 </svg>
 
 <header class="top"><div class="top-in">
@@ -158,8 +197,41 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
     <button class="wide-btn main" id="shareReport" type="button">Share report</button>
     <p class="note" id="shareNote" aria-live="polite"></p>
   </section>
-  <section class="soon wrap" data-screen="team" hidden><h1>Team</h1><p>This screen comes in step 3.</p></section>
-  <section class="soon wrap" data-screen="more" hidden><h1>More</h1><p>This screen comes in step 3.</p></section>
+  <section class="page wrap" data-screen="team" hidden>
+    <p class="sample" data-sample hidden>Sample data, not real sales</p>
+    <h1>Team</h1>
+    <div class="seg">
+      <button type="button" data-pick="team:behind" aria-pressed="true">Needs support</button>
+      <button type="button" data-pick="team:best" aria-pressed="false">Top sales</button>
+    </div>
+    <div class="list" id="teamList"></div>
+    <p class="note" id="teamNote">Loading team</p>
+  </section>
+  <section class="page wrap" data-screen="more" hidden>
+    <h1>More</h1>
+    <p class="note">Preview the app as</p>
+    <div class="seg">
+      <button type="button" data-pick="role:admin" aria-pressed="true">Admin</button>
+      <button type="button" data-pick="role:dsr" aria-pressed="false">DSR</button>
+    </div>
+    <div id="moreList"></div>
+  </section>
+  <section data-screen="login" hidden>
+    <div class="login-top"><img src="icons/icon-512.png" width="128" height="128" alt=""><p>Bisconni Sales</p></div>
+    <p class="sample">Preview only. Do not type your real password.</p>
+    <form class="login-form" id="loginForm" novalidate>
+      <h1>Sign in</h1>
+      <label for="loginUser">User name</label>
+      <div class="field"><input id="loginUser" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="loginError"></div>
+      <label for="loginPass">Password</label>
+      <div class="field"><input id="loginPass" type="password" autocomplete="new-password" aria-describedby="loginError"><button type="button" id="showPass" aria-controls="loginPass">Show</button></div>
+      <p class="error" id="loginError" aria-live="polite"></p>
+      <button class="wide-btn main" type="submit">Sign in</button>
+      <button class="wide-btn" type="button" id="fingerLogin">Use fingerprint</button>
+      <p class="note">Each account works on one phone. If you changed your phone, ask your admin to reset it.</p>
+    </form>
+  </section>
+  <p class="toast" id="toast" aria-live="polite"></p>
 </main>
 
 <nav class="menu" aria-label="Main menu"><ul>
@@ -357,7 +429,7 @@ function drawShops() {
       map.target = '_blank';
       map.rel = 'noopener';
       row.append(map);
-    }
+    } else if (s.phone) row.append(make('span', 'act blank'));
     return row;
   }));
   $('shopNote').textContent = found.length ? 'Showing ' + visible.length + ' of ' + found.length + ' shops'
@@ -418,6 +490,7 @@ async function loadLists() {
     document.querySelectorAll('[data-sample]').forEach(e => { e.hidden = !homeData.sample; });
     drawShops();
     drawReports();
+    drawTeam();
   } catch (err) {
     $('shopNote').textContent = $('reportNote').textContent = 'Could not load. Check your internet, then tap refresh.';
   }
@@ -428,7 +501,8 @@ document.querySelectorAll('[data-pick]').forEach(button => {
     const [screen, choice] = button.dataset.pick.split(':');
     view[screen] = choice;
     button.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-    if (screen === 'shops') { view.shown = 10; drawShops(); } else drawReports();
+    view.shown = 10;
+    ({shops: drawShops, reports: drawReports, team: drawTeam, role: drawRole})[screen]();
   });
 });
 $('shopSearch').addEventListener('input', () => { view.shown = 10; drawShops(); });
@@ -437,11 +511,123 @@ $('shareReport').addEventListener('click', shareReport);
 $('refresh').addEventListener('click', loadLists);
 loadLists();
 
+SAMPLE_LISTS.team = [
+  {name: 'Sample DSR 1', route: 'Route 1', target: 3125, sold: 2750, visited: 26, shops: 30, onRoute: true, seen: '4:52 pm', phone: '0000000000', location: 'Lahore, Pakistan'},
+  {name: 'Sample DSR 2', route: 'Route 2', target: 3125, sold: 2531, visited: 22, shops: 28, onRoute: true, seen: '4:49 pm', phone: '0000000000', location: 'Lahore, Pakistan'},
+  {name: 'Sample DSR 3', route: 'Route 3', target: 3125, sold: 2250, visited: 20, shops: 31, onRoute: true, seen: '4:40 pm', phone: '0000000000', location: 'Lahore, Pakistan'},
+  {name: 'Sample DSR 4', route: 'Route 4', target: 3125, sold: 1779, visited: 0, shops: 29, onRoute: false, seen: '', phone: '0000000000', location: ''}
+];
+
+function drawTeam() {
+  if (!lists || !homeData) return;
+  const c = calculate(homeData), pace = 1 - c.left * c.daily / homeData.target;
+  const rate = p => p.target ? p.sold / p.target : 0;
+  const team = [...(lists.team || [])].sort((a, b) => view.team === 'best' ? rate(b) - rate(a) : rate(a) - rate(b));
+  const open = new Set([...$('teamList').querySelectorAll('details[open]')].map(d => d.dataset.name));
+  $('teamList').replaceChildren(...team.map(p => {
+    const low = Math.round(p.sold - p.target * pace) < 0;
+    const box = make('details', 'person'), head = make('summary'), text = make('span', 'grow'), facts = make('div', 'facts');
+    const fact = (label, value) => {
+      const line = make('div', 'line');
+      line.append(make('span', '', label), make('span', 'pct', value));
+      facts.append(line);
+    };
+    box.dataset.name = p.name;
+    box.open = open.has(p.name);
+    const avatar = make('span', 'avatar', p.name.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase());
+    avatar.setAttribute('aria-hidden', 'true');
+    text.append(make('strong', '', p.name), make('small', '', p.route + (p.onRoute ? ', on route' : ', not started')));
+    head.append(avatar, text, make('span', low ? 'tag low' : 'tag', percent(p) + (low ? ' behind' : ' on pace')), icon('next'));
+    fact('Sold', fmt(p.sold) + ' of ' + fmt(p.target));
+    fact('Shops visited today', p.visited + ' of ' + p.shops);
+    fact('Last location', p.seen || 'Not shared yet');
+    const acts = make('div', 'acts');
+    if (p.phone) acts.append(action('phone', 'Call ' + p.name, 'tel:' + p.phone.replace(/[^\d+]/g, '')));
+    if (p.location) {
+      const map = action('pin', 'See where ' + p.name + ' is', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.location));
+      map.target = '_blank';
+      map.rel = 'noopener';
+      acts.append(map);
+    }
+    facts.append(acts);
+    box.append(head, facts);
+    return box;
+  }));
+  $('teamNote').textContent = team.length
+    ? team.filter(p => p.onRoute).length + ' of ' + team.length + ' DSRs are on route. Location is shared from 9 am to 6 pm only.'
+    : 'No DSRs in this team yet.';
+}
+
+const MORE = [
+  {title: 'Work', rows: [
+    ['book', 'Product catalogue', 'Brands and pack sizes'],
+    ['download', 'App update', 'Check for a new version']]},
+  {title: 'Admin', admin: true, rows: [
+    ['team', 'App users', 'Who can sign in'],
+    ['device', 'Registered phones', 'Reset a locked phone'],
+    ['upload', 'Upload sales files', 'Add the latest Salesflo files'],
+    ['clock', 'Route history', 'Where each DSR went']]},
+  {title: 'Your account', rows: [
+    ['finger', 'Fingerprint login', 'Sign in without a password'],
+    ['lock', 'Change password', 'At least 8 characters'],
+    ['out', 'Log out', 'Go to the sign-in screen']]}
+];
+
+let toastTimer;
+function toast(text) {
+  clearTimeout(toastTimer);
+  $('toast').textContent = text;
+  toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 3500);
+}
+
+function drawMore() {
+  $('moreList').replaceChildren(...MORE.map(group => {
+    const box = make('div'), list = make('div', 'list');
+    if (group.admin) box.dataset.admin = '';
+    group.rows.forEach(([iconName, title, detail]) => {
+      const row = make('button', 'row'), text = make('span', 'grow');
+      row.type = 'button';
+      text.append(make('strong', '', title), make('small', '', detail));
+      row.append(icon(iconName), text, icon('next'));
+      row.addEventListener('click', () => {
+        if (iconName === 'out') location.hash = 'login';
+        else toast(title + ' will open here when the real app is connected.');
+      });
+      list.append(row);
+    });
+    box.append(make('h2', '', group.title), list);
+    return box;
+  }));
+}
+
+function drawRole() { document.body.classList.toggle('role-dsr', view.role === 'dsr'); }
+
+$('showPass').addEventListener('click', () => {
+  const show = $('loginPass').type === 'password';
+  $('loginPass').type = show ? 'text' : 'password';
+  $('showPass').textContent = show ? 'Hide' : 'Show';
+});
+$('loginForm').addEventListener('input', () => { $('loginError').textContent = ''; });
+$('loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const missing = !$('loginUser').value.trim() ? 'loginUser' : !$('loginPass').value ? 'loginPass' : '';
+  if (missing) {
+    $('loginError').textContent = missing === 'loginUser' ? 'Enter your user name.' : 'Enter your password.';
+    $(missing).focus();
+    return;
+  }
+  $('loginForm').reset();
+  location.hash = 'home';
+});
+$('fingerLogin').addEventListener('click', () => { location.hash = 'home'; });
+drawMore();
+
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
   const want = location.hash.slice(1);
   const id = all.some(s => s.dataset.screen === want) ? want : 'home';
   all.forEach(s => { s.hidden = s.dataset.screen !== id; });
+  document.body.classList.toggle('signed-out', id === 'login');
   document.querySelectorAll('.menu a').forEach(a => {
     if (a.hash === '#' + id) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
