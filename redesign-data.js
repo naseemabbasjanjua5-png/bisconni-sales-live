@@ -438,5 +438,20 @@
     if (left.error || left.data.length) throw problem('The phone is still registered. Check that this account has Admin rights.');
   }
 
-  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, user: () => me, staff: () => staff};
+  // Admin: one DSR's recorded route for one day, Pakistan time.
+  async function route(code, date) {
+    const start = new Date(date + 'T00:00:00+05:00'), end = new Date(start.getTime() + 86400000), points = [];
+    for (let i = 0; ; i += 1000) {
+      const {data, error} = await sb.from('dsr_location_history').select('lat, lng, accuracy, recorded_at')
+        .eq('dsr_code', code).gte('recorded_at', start.toISOString()).lt('recorded_at', end.toISOString())
+        .order('recorded_at').range(i, i + 999);
+      if (error) throw error;
+      points.push(...data);
+      if (data.length < 1000) break;
+    }
+    return points.map(p => ({lat: Number(p.lat), lng: Number(p.lng), accuracy: p.accuracy, time: new Date(p.recorded_at).getTime()}))
+      .filter(p => p.lat && p.lng && (p.accuracy == null || p.accuracy <= 100));
+  }
+
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, user: () => me, staff: () => staff};
 })();
