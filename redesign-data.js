@@ -7,6 +7,12 @@
   "Lotus Cake":"Lotus","Zeera":"Zeera Cookies",
   "Classic Chocolate Chip Cake":"Chocolate Chip Cake"};
   const OFF_WEEKDAY = 5; // Friday
+  const MVR_BRAND_CATEGORIES = [
+  {name:"Core",brands:["Cocomo","Chocolatto","Rite","Novita","Cake Rusk","Chocolate Chip"]},
+  {name:"Prime",brands:["Day Dream","Butter","Chip Hop","Digestive","Divine","Eclipse","Mi Amor","Perfetto"]},
+  {name:"Cakes",brands:["FLO","CW Plain Cake","Chocolate Chip Cake","Chocolate Coated Cake","Coffee Cake","Fudge Brownie","Lotus","Rollies","Very Strawberry"]},
+  {name:"Others",brands:["Zeera Cookies"]}
+];
 
   // Separate session, so this preview never signs the current app in or out.
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -710,5 +716,59 @@
     await saveContacts(found.groups);
     return ' Also saved ' + found.phones.toLocaleString('en-US') + ' phone numbers and ' + found.places.toLocaleString('en-US') + ' locations.';
   }
-  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, stockRows, incentive, excel, changePassword, readSales, saveSales, user: () => me, staff: () => staff};
+  // Market visits. Same table, photo bucket and rules as the current app.
+  async function mvrVisits(date) {
+    await ready();
+    const rows = [];
+    for (let i = 0; ; i += 1000) {
+      let ask = sb.from('mvr_visits').select('dsr_code, shop_code, shop_name, town, pjp, brands, photo_path, created_at').eq('visit_date', date);
+      if (raw.viewer.role === 'dsr') ask = ask.eq('dsr_code', raw.viewer.code);
+      const {data, error} = await ask.order('created_at', {ascending: false}).range(i, i + 999);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < 1000) break;
+    }
+    return rows.filter(r => raw.team.has(r.dsr_code)).map(r => ({...r, dsr: raw.team.get(r.dsr_code).name}));
+  }
+
+  async function mvrShops() {
+    const date = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Karachi'});
+    const saved = new Map((await mvrVisits(date)).map(v => [String(v.shop_code), v]));
+    const planned = new Set(routeShops(me.dsr_code, nextWorkingDay(date)).map(r => r[2]));
+    const shops = raw.data.universe.filter(r => r[0] === me.dsr_code)
+      .map(r => ({code: r[2], name: r[3] || r[2], pjp: r[4] || '', town: r[6] || '', planned: planned.has(r[2]), visit: saved.get(String(r[2])) || null}))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return {date, shops};
+  }
+
+  function mvrBrands() {
+    const groups = MVR_BRAND_CATEGORIES.slice(0, 3).map(g => ({name: g.name, brands: g.brands.map(canon)}));
+    const listed = new Set(groups.flatMap(g => g.brands)), all = new Set(MVR_BRAND_CATEGORIES.flatMap(g => g.brands.map(canon)));
+    raw.data.dump.forEach(r => all.add(canon(r[8])));
+    raw.data.target.forEach(r => all.add(canon(r[3])));
+    const others = [...all].filter(b => b && !listed.has(b)).sort();
+    if (others.length) groups.push({name: 'Others', brands: others});
+    return groups;
+  }
+
+  async function saveMvr(shop, date, brands, photo) {
+    let path = shop.visit ? shop.visit.photo_path : '';
+    if (photo) {
+      path = me.dsr_code + '/' + date + '/' + String(shop.code).replace(/[^A-Za-z0-9_-]/g, '_') + '-' + Date.now() + '.jpg';
+      const sent = await sb.storage.from('mvr-photos').upload(path, photo, {contentType: 'image/jpeg', upsert: true});
+      if (sent.error) throw problem('The photo did not upload. Check your internet and tap Save again.');
+    }
+    const row = {dsr_code: me.dsr_code, username: String(me.username).replace(/^@/, ''), shop_code: shop.code, shop_name: shop.name, town: shop.town, pjp: shop.pjp, visit_date: date, brands, photo_path: path};
+    const {error} = await sb.from('mvr_visits').upsert(row, {onConflict: 'dsr_code,shop_code,visit_date'});
+    if (error) throw problem('The visit was not saved. Check your internet and tap Save again.');
+    return {...row, created_at: new Date().toISOString()};
+  }
+
+  async function mvrPhoto(path) {
+    const {data, error} = await sb.storage.from('mvr-photos').createSignedUrl(path, 3600);
+    if (error) throw error;
+    return data.signedUrl;
+  }
+
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, stockRows, incentive, excel, changePassword, readSales, saveSales, mvrVisits, mvrShops, mvrBrands, saveMvr, mvrPhoto, user: () => me, staff: () => staff};
 })();
