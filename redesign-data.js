@@ -12,7 +12,8 @@
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {storageKey: 'bisconni-redesign', persistSession: true, autoRefreshToken: true}
   });
-  let cache = null, cachedAt = 0, owners = new Map();
+  const LOCK_ADMIN = false; // Set to true when this page replaces the current app.
+  let cache = null, cachedAt = 0, owners = new Map(), me = null, scope = null, staff = [];
 
   const canon = s => { const k = String(s || '').trim(); return BRAND_ALIASES[k] || k; };
 
@@ -27,18 +28,64 @@
   async function profile() {
     const {data} = await sb.auth.getSession();
     if (!data.session) return null;
-    const result = await sb.from('profiles').select('role').eq('user_id', data.session.user.id).single();
+    const result = await sb.from('profiles').select('user_id, username, display_name, role, tsm, dsr_code').eq('user_id', data.session.user.id).single();
     if (result.error) throw result.error;
     return result.data;
   }
 
-  async function signedIn() {
-    const me = await profile();
-    return !!me && me.role === 'admin';
+  // Same device id and hash as the current app, so both share one registration.
+  async function device() {
+    let id = '', platform = 'web';
+    try {
+      const bridge = window.AndroidBridge;
+      if (bridge && typeof bridge.getDeviceId === 'function') id = String(bridge.getDeviceId() || '');
+      if (id) platform = 'apk';
+    } catch (err) { id = ''; }
+    if (!id) {
+      try {
+        id = localStorage.getItem('bisconni_device_id') || '';
+        if (!id) {
+          id = crypto.randomUUID ? crypto.randomUUID() : 'web-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+          localStorage.setItem('bisconni_device_id', id);
+        }
+      } catch (err) { id = 'web-session'; }
+    }
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bisconni:' + id));
+    return {platform, hash: [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('')};
+  }
+
+  async function deviceAllowed() {
+    if (me.role === 'admin' && !LOCK_ADMIN) return true;
+    const d = await device();
+    const {data, error} = await sb.rpc('claim_dsr_device', {
+      p_device_hash: d.hash, p_platform: d.platform, p_label: navigator.userAgent.slice(0, 120)
+    });
+    if (error) { console.warn('Device lock not available:', error.message); return true; }
+    return !(data && data.status === 'blocked');
+  }
+
+  // Returns 'in', 'out' or 'blocked'.
+  async function check() {
+    me = await profile();
+    if (!me) return 'out';
+    if (!['admin', 'tsm', 'dsr'].includes(me.role)) { await signOut(); return 'out'; }
+    return await deviceAllowed() ? 'in' : 'blocked';
+  }
+
+  async function askReset() {
+    const d = await device();
+    const {error} = await sb.from('device_reset_requests').upsert({
+      user_id: me.user_id, username: me.username, dsr_code: me.dsr_code,
+      device_hash: d.hash, platform: d.platform, requested_at: new Date().toISOString()
+    }, {onConflict: 'user_id'});
+    if (error) throw error;
   }
 
   async function signOut() {
     cache = null;
+    me = null;
+    scope = null;
+    staff = [];
     await sb.auth.signOut({scope: 'local'});
   }
 
@@ -46,9 +93,14 @@
     const name = user.trim().replace(/^@/, '').toLowerCase();
     const {error} = await sb.auth.signInWithPassword({email: name + '@bisconni.local', password: pass});
     if (error) return /fetch|network/i.test(error.message) ? 'No internet. Try again.' : 'Wrong user name or password.';
-    if (await signedIn()) { cache = null; return ''; }
-    await signOut();
-    return 'This preview is for Admin only. Please use the current app.';
+    cache = null;
+    const state = await check();
+    return state === 'in' ? '' : state === 'blocked' ? 'blocked' : 'This account has no role yet. Ask your admin.';
+  }
+
+  function setScope(next) {
+    scope = next;
+    cache = null;
   }
 
   function load() {
@@ -61,6 +113,8 @@
   }
 
   async function build() {
+    const viewer = scope || {role: me.role, tsm: me.tsm, code: me.dsr_code, name: me.display_name || me.username};
+    const inScope = (code, tsm) => viewer.role === 'admin' || (viewer.role === 'tsm' ? tsm === viewer.tsm : code === viewer.code);
     const [app, people, places] = await Promise.all([
       sb.from('app_data').select('dsr_code, dataset, payload').in('dataset', ['dump', 'universe', 'target', 'shop_contacts']),
       sb.from('profiles').select('dsr_code, display_name, tsm').eq('role', 'dsr'),
@@ -68,6 +122,7 @@
     ]);
     if (app.error) throw app.error;
     if (people.error) throw people.error;
+    if (me.role === 'admin') staff = people.data.filter(p => p.dsr_code).map(p => ({code: p.dsr_code, name: p.display_name || p.dsr_code, tsm: p.tsm || ''}));
 
     const data = {dump: [], universe: [], target: [], shop_contacts: []};
     app.data.forEach(row => {
@@ -83,7 +138,7 @@
     const contact = code => contacts.get(String(code).trim()) || {phone: '', location: ''};
     const team = new Map(), byName = new Map();
     people.data.forEach(p => {
-      if (!p.dsr_code) return;
+      if (!p.dsr_code || !inScope(p.dsr_code, p.tsm)) return;
       team.set(p.dsr_code, {code: p.dsr_code, name: p.display_name || p.dsr_code, route: p.tsm || 'No TSM', target: 0, sold: 0, visited: 0, shops: 0});
       byName.set(normName(p.display_name), p.dsr_code);
     });
@@ -91,6 +146,10 @@
       const key = normName(name);
       if (key && team.has(code) && !byName.has(key)) byName.set(key, code);
     };
+    if (me.role !== 'admin') data.universe.forEach(r => {
+      if (!r[0] || team.has(r[0]) || (viewer.role === 'dsr' && r[0] !== viewer.code)) return;
+      team.set(r[0], {code: r[0], name: r[1] || r[0], route: viewer.tsm || viewer.name, target: 0, sold: 0, visited: 0, shops: 0});
+    });
     data.universe.forEach(r => addName(r[0], r[1]));
     data.dump.forEach(r => addName(r[1], r[2]));
 
@@ -172,10 +231,10 @@
     const fixes = [];
     if (noOrder.length) fixes.push({icon: 'shops', title: noOrder.length.toLocaleString('en-US') + ' shops have not ordered', detail: 'This month, up to ' + label(day), screen: 'shops'});
     if (worst && worst.gap > 0) fixes.push({icon: 'box', title: worst.name + ' is ' + worst.gap.toLocaleString('en-US') + ' cartons behind', detail: 'Biggest product gap this month', screen: 'reports'});
-    if (behind) fixes.push({icon: 'team', title: behind + (behind === 1 ? ' DSR is' : ' DSRs are') + ' behind', detail: 'See who needs support', screen: 'team'});
+    if (behind && viewer.role !== 'dsr') fixes.push({icon: 'team', title: behind + (behind === 1 ? ' DSR is' : ' DSRs are') + ' behind', detail: 'See who needs support', screen: 'team'});
 
     return {
-      home: {sample: false, area: 'All areas, data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes},
+      home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes},
       lists: {
         dayLabel: label(day), noOrder, team: members,
         today: [...today.values()].filter(s => s.ctn > 0).sort((a, b) => b.ctn - a.ctn)
@@ -280,5 +339,5 @@
     cache = null;
   }
 
-  window.Live = {signedIn, signIn, signOut, load, readOutlets, saveContacts};
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, user: () => me, staff: () => staff};
 })();

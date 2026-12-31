@@ -126,6 +126,8 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 .filters select{display:block;width:100%;min-height:48px;margin-top:4px;padding:0 10px;border:1px solid #C9C9D0;border-radius:12px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
 .pick{display:block;margin:4px 16px 8px}
 .pick input{display:block;width:100%;margin-top:6px;padding:14px;border:1px solid #C9C9D0;border-radius:12px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
+.role-tsm [data-admin]{display:none}
+.pick select{display:block;width:100%;min-height:48px;margin-top:4px;padding:0 10px;border:1px solid #C9C9D0;border-radius:12px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -219,10 +221,14 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
   </section>
   <section class="page wrap" data-screen="more" hidden>
     <h1>More</h1>
-    <p class="note">Preview the app as</p>
-    <div class="seg">
-      <button type="button" data-pick="role:admin" aria-pressed="true">Admin</button>
-      <button type="button" data-pick="role:dsr" aria-pressed="false">DSR</button>
+    <div id="previewAs">
+      <p class="note">Preview the app as</p>
+      <div class="seg">
+        <button type="button" data-pick="role:admin" aria-pressed="true">Admin</button>
+        <button type="button" data-pick="role:tsm" aria-pressed="false">TSM</button>
+        <button type="button" data-pick="role:dsr" aria-pressed="false">DSR</button>
+      </div>
+      <label class="pick" id="personBox" hidden><span id="personLabel">DSR</span><select id="person"></select></label>
     </div>
     <div id="moreList"></div>
   </section>
@@ -235,7 +241,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
   </section>
   <section data-screen="login" hidden>
     <div class="login-top"><img src="icons/icon-512.png" width="128" height="128" alt=""><p>Bisconni Sales</p></div>
-    <p class="sample">Preview for Admin only. The current app has not changed.</p>
+    <p class="sample">New design preview. The current app has not changed.</p>
     <form class="login-form" id="loginForm" novalidate>
       <h1>Sign in</h1>
       <label for="loginUser">User name</label>
@@ -247,6 +253,13 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <button class="wide-btn" type="button" id="viewSample">View sample data</button>
       <p class="note">Each account works on one phone. If you changed your phone, ask your admin to reset it.</p>
     </form>
+    <div class="login-form" id="blocked" hidden>
+      <h1>This phone is not registered</h1>
+      <p class="note">This account is already registered on another phone. Ask your admin to approve this phone, then sign in again.</p>
+      <p class="note" id="blockedNote" aria-live="polite"></p>
+      <button class="wide-btn main" type="button" id="askReset">Ask admin to approve this phone</button>
+      <button class="wide-btn" type="button" id="otherAccount">Use another account</button>
+    </div>
   </section>
   <p class="toast" id="toast" aria-live="polite"></p>
 </main>
@@ -260,7 +273,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=2"></script>
+<script src="redesign-data.js?v=3"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -440,6 +453,7 @@ function drawShops() {
   fillSelect('shopTown', 'All towns', all.filter(s => !dsr || s.dsr === dsr).map(s => s.town));
   const town = $('shopTown').value;
   $('shopFilters').hidden = !all.some(s => s.dsr);
+  $('shopDsr').parentNode.hidden = new Set(all.map(s => s.dsr)).size < 2;
   const found = all.filter(s => (!dsr || s.dsr === dsr) && (!town || s.town === town) && (s.name + ' ' + s.detail + ' ' + (s.dsr || '')).toLowerCase().includes(words));
   const visible = found.slice(0, view.shown);
   $('shopList').hidden = !visible.length;
@@ -627,7 +641,56 @@ function drawMore() {
   }));
 }
 
-function drawRole() { document.body.classList.toggle('role-dsr', view.role === 'dsr'); }
+function roleNow() {
+  const real = mode === 'live' ? Live.user().role : 'admin';
+  return real === 'admin' ? view.role || 'admin' : real;
+}
+function showRole() {
+  const role = roleNow();
+  document.body.classList.toggle('role-dsr', role === 'dsr');
+  document.body.classList.toggle('role-tsm', role === 'tsm');
+  $('previewAs').hidden = mode === 'live' && Live.user().role !== 'admin';
+}
+function drawRole() {
+  showRole();
+  if (mode !== 'live' || Live.user().role !== 'admin') return;
+  const role = roleNow(), staff = Live.staff();
+  const people = role === 'dsr' ? staff.map(s => [s.code, s.name])
+    : [...new Set(staff.map(s => s.tsm).filter(Boolean))].map(t => [t, t]);
+  people.sort((a, b) => a[1].localeCompare(b[1]));
+  $('person').replaceChildren(...people.map(([value, name]) => new Option(name, value)));
+  $('personLabel').textContent = role === 'tsm' ? 'Choose TSM' : 'Choose DSR';
+  $('personBox').hidden = role === 'admin';
+  applyScope();
+}
+function applyScope() {
+  const role = roleNow(), box = $('person'), value = box.value;
+  const name = box.selectedOptions.length ? box.selectedOptions[0].text : '';
+  Live.setScope(role === 'admin' || !value ? null : {role, name, tsm: role === 'tsm' ? value : '', code: role === 'dsr' ? value : ''});
+  loadHome();
+  loadLists();
+}
+$('person').addEventListener('change', applyScope);
+
+function showBlocked() {
+  $('loginForm').hidden = true;
+  $('blocked').hidden = false;
+}
+$('askReset').addEventListener('click', async () => {
+  $('askReset').hidden = true;
+  $('blockedNote').textContent = 'Sending';
+  try {
+    await Live.askReset();
+    $('blockedNote').textContent = 'Request sent. Sign in again from this phone after your admin approves it.';
+  } catch (err) {
+    $('askReset').hidden = false;
+    $('blockedNote').textContent = 'The request could not be sent. Check your internet and try again.';
+  }
+});
+$('otherAccount').addEventListener('click', async () => {
+  await Live.signOut();
+  location.reload();
+});
 
 $('showPass').addEventListener('click', () => {
   const show = $('loginPass').type === 'password';
@@ -650,7 +713,8 @@ $('loginForm').addEventListener('submit', e => {
     .catch(() => 'Could not sign in. Check your internet and try again.')
     .then(problem => {
       busy = false;
-      $('loginError').textContent = problem;
+      $('loginError').textContent = problem === 'blocked' ? '' : problem;
+      if (problem === 'blocked') showBlocked();
       if (problem) return;
       $('loginForm').reset();
       enter('live');
@@ -709,7 +773,9 @@ $('outletSave').addEventListener('click', async () => {
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
   const want = location.hash.slice(1);
-  const id = mode === 'login' ? 'login' : want !== 'login' && all.some(s => s.dataset.screen === want) ? want : 'home';
+  const role = mode === 'login' ? '' : roleNow();
+  const closed = want === 'login' || (want === 'team' && role === 'dsr') || (want === 'upload' && role !== 'admin');
+  const id = mode === 'login' ? 'login' : !closed && all.some(s => s.dataset.screen === want) ? want : 'home';
   all.forEach(s => { s.hidden = s.dataset.screen !== id; });
   document.body.classList.toggle('signed-out', id === 'login');
   document.querySelectorAll('.menu a').forEach(a => {
@@ -723,6 +789,7 @@ window.addEventListener('hashchange', openScreen);
 $('refresh').addEventListener('click', loadHome);
 function enter(next) {
   mode = next;
+  showRole();
   if (!location.hash || location.hash === '#login') location.hash = 'home';
   openScreen();
   loadHome();
@@ -735,7 +802,11 @@ async function leave() {
 }
 openScreen();
 (async () => {
-  try { if (await Live.signedIn()) enter('live'); } catch (err) { /* stay on the sign-in screen */ }
+  try {
+    const state = await Live.check();
+    if (state === 'in') enter('live');
+    if (state === 'blocked') showBlocked();
+  } catch (err) { /* stay on the sign-in screen */ }
 })();
 </script>
 </body>
