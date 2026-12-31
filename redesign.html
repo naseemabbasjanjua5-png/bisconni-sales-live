@@ -353,6 +353,26 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <button class="wide-btn main" type="submit">Change password</button>
     </form>
   </section>
+  <section class="page wrap" data-screen="files" hidden>
+    <h1>Upload sales files</h1>
+    <p class="note">Files saved here also update the current app. Check the numbers before you save.</p>
+    <label class="pick">Report<select id="salesKind">
+      <option value="dump">Secondary sale dump (daily)</option>
+      <option value="target">Target FMO (monthly)</option>
+      <option value="universe">Universe, the outlet list</option>
+      <option value="penetration">Penetration report</option>
+      <option value="kpi">KPI monitoring</option>
+      <option value="fieldtime">In field time</option>
+    </select></label>
+    <label class="pick">Excel or CSV file<input id="salesFile" type="file" accept=".xlsx,.xls,.csv"></label>
+    <p class="note" id="salesNote" aria-live="polite"></p>
+    <button class="wide-btn main" id="salesSave" type="button" hidden>Save to app</button>
+  </section>
+  <section class="page wrap" data-screen="update" hidden>
+    <h1>App update</h1>
+    <p class="note" id="updateNote" aria-live="polite">Checking for a new version</p>
+    <button class="wide-btn main" id="updateBtn" type="button" hidden>Download update</button>
+  </section>
   <section data-screen="login" hidden>
     <div class="login-top"><img src="icons/icon-512.png" width="128" height="128" alt=""><p>Bisconni Sales</p></div>
     <p class="sample">New design preview. The current app has not changed.</p>
@@ -364,6 +384,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <div class="field"><input id="loginPass" type="password" autocomplete="new-password" aria-describedby="loginError"><button type="button" id="showPass" aria-controls="loginPass">Show</button></div>
       <p class="error" id="loginError" aria-live="polite"></p>
       <button class="wide-btn main" type="submit">Sign in</button>
+      <button class="wide-btn" type="button" id="fpUnlock" hidden>Unlock with fingerprint</button>
       <button class="wide-btn" type="button" id="viewSample">View sample data</button>
       <p class="note">Each account works on one phone. If you changed your phone, ask your admin to reset it.</p>
     </form>
@@ -387,7 +408,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=7"></script>
+<script src="redesign-data.js?v=8"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -726,6 +747,7 @@ const MORE = [
   {title: 'Admin', admin: true, rows: [
     ['team', 'App users and phones', 'Approve a new phone or unlock an account'],
     ['upload', 'Upload outlet list', 'Add shop phone numbers and locations'],
+    ['box', 'Upload sales files', 'Sales, targets, KPI and other reports'],
     ['clock', 'Route history', 'Where each DSR went']]},
   {title: 'Your account', rows: [
     ['finger', 'Fingerprint login', 'Sign in without a password'],
@@ -756,6 +778,9 @@ function drawMore() {
         else if (iconName === 'book') location.hash = 'catalogue';
         else if (iconName === 'clock') location.hash = 'route';
         else if (iconName === 'lock') location.hash = 'password';
+        else if (iconName === 'box') location.hash = 'files';
+        else if (iconName === 'download') location.hash = 'update';
+        else if (iconName === 'finger') toggleFingerprint();
         else toast(title + ' will open here when the real app is connected.');
       });
       list.append(row);
@@ -1335,11 +1360,149 @@ $('passForm').addEventListener('submit', async e => {
   }
 });
 
+let salesUpload = null;
+function resetSales() {
+  salesUpload = null;
+  $('salesSave').hidden = true;
+  $('salesNote').textContent = '';
+}
+$('salesKind').addEventListener('change', () => { resetSales(); $('salesFile').value = ''; });
+$('salesFile').addEventListener('change', async () => {
+  const file = $('salesFile').files[0], note = $('salesNote');
+  resetSales();
+  if (!file) return;
+  if (mode !== 'live') { note.textContent = 'Sign in as Admin to upload a file.'; return; }
+  note.textContent = 'Reading the file';
+  try {
+    await loadFile('uploads.js?v=1');
+    salesUpload = await Live.readSales($('salesKind').value, file);
+    note.textContent = salesUpload.lines.concat(salesUpload.warnings.map(w => 'Check this: ' + w)).join(' ');
+    $('salesSave').hidden = false;
+  } catch (err) {
+    note.textContent = err.help || 'This file could not be read. Check that it is the right Salesflo report and try again.';
+  }
+});
+$('salesSave').addEventListener('click', async () => {
+  const upload = salesUpload, note = $('salesNote');
+  if (!upload) return;
+  if (upload.warnings.length && !confirm(upload.warnings.join('\n') + '\n\nSave anyway?')) return;
+  $('salesSave').hidden = true;
+  note.textContent = 'Saving. Keep this screen open.';
+  try {
+    const extra = await Live.saveSales(upload);
+    resetSales();
+    $('salesFile').value = '';
+    note.textContent = 'Saved.' + extra;
+    await loadHome();
+    loadLists();
+  } catch (err) {
+    $('salesSave').hidden = false;
+    note.textContent = err.help || 'Could not save. Check your internet and try again.';
+  }
+});
+
+function fpBridge() {
+  try {
+    const b = window.AndroidBridge;
+    if (b && typeof b.fingerprintAvailable === 'function' && typeof b.authenticateFingerprint === 'function' && b.fingerprintAvailable()) return b;
+  } catch (err) { console.warn('Fingerprint not available', err); }
+  return null;
+}
+const plainUser = () => String((Live.user() || {}).username || '').replace(/^@/, '').toLowerCase();
+function fpUser() {
+  try { return localStorage.getItem('bisconni_fp_enabled') === '1' ? localStorage.getItem('bisconni_fp_user') || '' : ''; }
+  catch (err) { return ''; }
+}
+function fpSave(user) {
+  try {
+    if (user) { localStorage.setItem('bisconni_fp_enabled', '1'); localStorage.setItem('bisconni_fp_user', user); }
+    else { localStorage.removeItem('bisconni_fp_enabled'); localStorage.removeItem('bisconni_fp_user'); }
+  } catch (err) { console.warn('Fingerprint setting not saved', err); }
+}
+function askFingerprint() {
+  return new Promise(resolve => {
+    const b = fpBridge();
+    if (!b) { resolve('Fingerprint is not available on this phone.'); return; }
+    let done = false;
+    const finish = (ok, error) => { if (!done) { done = true; resolve(ok ? '' : error || 'Fingerprint did not match. Try again or use your password.'); } };
+    window.__fpResult = finish;
+    setTimeout(() => finish(false, 'Fingerprint timed out. Try again or use your password.'), 60000);
+    try { b.authenticateFingerprint(); } catch (err) { finish(false, 'Fingerprint could not start. Use your password.'); }
+  });
+}
+async function toggleFingerprint() {
+  if (mode !== 'live') { toast('Sign in first.'); return; }
+  if (!fpBridge()) { toast('Fingerprint login works in the Android app only.'); return; }
+  if (fpUser() === plainUser()) { fpSave(''); toast('Fingerprint login is off.'); return; }
+  const failed = await askFingerprint();
+  if (!failed) fpSave(plainUser());
+  toast(failed || 'Fingerprint login is on.');
+}
+$('fpUnlock').addEventListener('click', async () => {
+  const failed = await askFingerprint();
+  $('loginError').textContent = failed;
+  if (!failed) { $('fpUnlock').hidden = true; enter('live'); }
+});
+
+let updateInfo = null;
+async function checkUpdate() {
+  const note = $('updateNote');
+  $('updateBtn').hidden = true;
+  note.textContent = 'Checking for a new version';
+  try {
+    const answer = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!answer.ok) throw new Error('version.json ' + answer.status);
+    updateInfo = await answer.json();
+    const b = window.AndroidBridge, latest = Number(updateInfo.versionCode) || 0;
+    const now = b && typeof b.getVersionCode === 'function' ? Number(b.getVersionCode()) : b && typeof b.getAppVersionCode === 'function' ? Number(b.getAppVersionCode()) : 0;
+    if (now && latest && now >= latest) { note.textContent = 'You have the latest version, ' + updateInfo.versionName + '.'; return; }
+    note.textContent = 'Android app version ' + updateInfo.versionName + ' is ready to download.';
+    $('updateBtn').hidden = false;
+  } catch (err) {
+    note.textContent = 'The update check failed. Check your internet and open this screen again.';
+  }
+}
+$('updateBtn').addEventListener('click', async () => {
+  const note = $('updateNote');
+  $('updateBtn').disabled = true;
+  note.textContent = 'Downloading the update';
+  try {
+    const expected = String(updateInfo.sha256 || '').toLowerCase(), name = String(updateInfo.apk || '');
+    if (!/^[0-9a-f]{64}$/.test(expected)) throw new Error('unverified');
+    const file = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && !name.includes('..') ? name : 'Bisconni-Sales.apk.b64';
+    const answer = await fetch(file + '?t=' + Date.now(), {cache: 'no-store'});
+    if (!answer.ok) throw new Error('download ' + answer.status);
+    const text = (await answer.text()).replace(/\s/g, ''), bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join('');
+    if (hash !== expected) throw new Error('unverified');
+    const b = window.AndroidBridge;
+    if (b && typeof b.installApkVerified === 'function') {
+      if (!b.installApkVerified(text, expected)) throw new Error('refused');
+      note.textContent = 'Downloaded. The install screen will open.';
+    } else if (b && typeof b.installApk === 'function') {
+      b.installApk(text);
+      note.textContent = 'Downloaded. The install screen will open.';
+    } else {
+      const url = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.android.package-archive'})), a = document.createElement('a');
+      a.href = url;
+      a.download = 'Bisconni-Sales-v' + String(updateInfo.versionName || '').replace(/[^A-Za-z0-9.]/g, '') + '.apk';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      note.textContent = 'Downloaded. Open the file from Downloads to install it.';
+    }
+  } catch (err) {
+    note.textContent = err.message === 'unverified' ? 'This update could not be verified, so it was not installed. Tell your admin.' : 'The update could not be downloaded. Check your internet and try again.';
+  } finally {
+    $('updateBtn').disabled = false;
+  }
+});
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
   const want = location.hash.slice(1);
   const role = mode === 'login' ? '' : roleNow();
-  const closed = want === 'login' || (['team', 'visits'].includes(want) && role === 'dsr') || (['upload', 'users', 'route'].includes(want) && role !== 'admin');
+  const closed = want === 'login' || (['team', 'visits'].includes(want) && role === 'dsr') || (['upload', 'users', 'route', 'files'].includes(want) && role !== 'admin');
   const id = mode === 'login' ? 'login' : !closed && all.some(s => s.dataset.screen === want) ? want : 'home';
   all.forEach(s => { s.hidden = s.dataset.screen !== id; });
   document.body.classList.toggle('signed-out', id === 'login');
@@ -1350,8 +1513,9 @@ function openScreen() {
   if (id === 'coverage') openCoverage();
   if (id === 'stock') openStock();
   if (id === 'incentive') openIncentive();
+  if (id === 'update') checkUpdate();
   document.querySelectorAll('.menu a').forEach(a => {
-    if (a.hash === '#' + (['upload', 'users', 'route', 'catalogue', 'password'].includes(id) ? 'more' : ['ranks', 'daily', 'visits', 'coverage', 'stock', 'incentive'].includes(id) ? 'reports' : id)) a.setAttribute('aria-current', 'page');
+    if (a.hash === '#' + (['upload', 'users', 'route', 'catalogue', 'password', 'files', 'update'].includes(id) ? 'more' : ['ranks', 'daily', 'visits', 'coverage', 'stock', 'incentive'].includes(id) ? 'reports' : id)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);
@@ -1369,6 +1533,7 @@ function enter(next) {
   loadLists();
 }
 async function leave() {
+  fpSave('');
   if (mode === 'live') await Live.signOut();
   location.hash = 'login';
   location.reload();
@@ -1377,7 +1542,7 @@ openScreen();
 (async () => {
   try {
     const state = await Live.check();
-    if (state === 'in') enter('live');
+    if (state === 'in') { if (fpBridge() && fpUser() && fpUser() === plainUser()) $('fpUnlock').hidden = false; else enter('live'); }
     if (state === 'blocked') showBlocked();
   } catch (err) { /* stay on the sign-in screen */ }
 })();
