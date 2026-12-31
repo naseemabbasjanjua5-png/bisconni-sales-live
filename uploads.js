@@ -44,7 +44,7 @@ function parseHours(v){
 }
 function fixUniverseRow(r){
   if(!r[0] && String(r[6]||"").trim().toUpperCase()==="KHANQAH DOGRA"){
-    const c=[...r]; c[0]="D0499OB1"; c[1]="M NADEEM"; return c;
+    const c=[...r]; c[0]="D0499OB1"; return c;
   }
   return r;
 }

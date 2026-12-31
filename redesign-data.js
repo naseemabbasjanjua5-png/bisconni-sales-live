@@ -128,7 +128,7 @@
     if (me.role === 'admin') staff = people.data.filter(p => p.dsr_code).map(p => ({code: p.dsr_code, name: p.display_name || p.dsr_code, tsm: p.tsm || ''}));
 
     const data = {dump: [], universe: [], target: [], shop_contacts: [], kpi: [], penetration: [], fieldtime: []};
-    const baseline = {dsr: {}, tsm: {}, area: {}}, directory = [];
+    const baseline = {dsr: {}, tsm: {}, area: {}}, directory = [], loose = [];
     let stock = null;
     app.data.forEach(row => {
       const value = row.payload;
@@ -136,9 +136,12 @@
       else if (row.dataset === 'sku_bill_baseline') {
         if (row.dsr_code !== '__meta__') baseline.dsr[row.dsr_code] = value;
         else if (value) { baseline.tsm = value.tsm || {}; baseline.area = value.area || {}; }
-      } else if (Array.isArray(value)) value.forEach(r => data[row.dataset].push(r));
+      } else if (Array.isArray(value)) {
+        const unmatched = row.dataset === 'target' && String(row.dsr_code).startsWith('TGT-');
+        value.forEach(r => (unmatched ? loose : data[row.dataset]).push(r));
+      }
     });
-    if (!data.dump.length || !data.target.length) {
+    if (!data.dump.length || !(data.target.length || loose.length)) {
       throw Object.assign(new Error('No data'), {help: 'No sales or target data has been uploaded yet.'});
     }
 
@@ -162,7 +165,7 @@
     };
     if (me.role !== 'admin') data.universe.forEach(r => {
       if (!r[0] || team.has(r[0]) || (viewer.role === 'dsr' && r[0] !== viewer.code)) return;
-      team.set(r[0], {code: r[0], name: r[1] || r[0], route: viewer.tsm || viewer.name, target: 0, sold: 0, visited: 0, shops: 0, productive: 0, calls: 0, goodCalls: 0, eco: 0, ecoGood: 0, own: new Set(), invoices: new Set(), lines: new Set()});
+      team.set(r[0], {code: r[0], name: (data.universe.find(u => u[0] === r[0] && u[1]) || [])[1] || r[0], route: viewer.tsm || viewer.name, target: 0, sold: 0, visited: 0, shops: 0, productive: 0, calls: 0, goodCalls: 0, eco: 0, ecoGood: 0, own: new Set(), invoices: new Set(), lines: new Set()});
     });
     data.universe.forEach(r => addName(r[0], r[1]));
     data.dump.forEach(r => addName(r[1], r[2]));
@@ -182,6 +185,9 @@
       return brands.get(name);
     };
 
+    // A target saved without a DSR code counts only when that DSR has no target of their own.
+    const hasTarget = new Set(data.target.map(r => byName.get(r[0])));
+    loose.forEach(r => { if (!hasTarget.has(byName.get(r[0]))) data.target.push(r); });
     let target = 0;
     data.target.forEach(r => {
       const person = team.get(byName.get(r[0]));
