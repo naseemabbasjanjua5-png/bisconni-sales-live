@@ -141,6 +141,14 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 .role-dsr [data-no-dsr]{display:none}
 .big-line{padding:0 16px 4px;font-size:24px;font-weight:600;letter-spacing:-.01em}
 .mine{background:var(--brand-soft)}
+.menu li[data-only-dsr]{display:none}
+.role-dsr .menu li[data-only-dsr]{display:block}
+.shot{display:block;width:calc(100% - 32px);margin:0 16px 12px;border-radius:12px;background:#1C1B1F;aspect-ratio:4/3;object-fit:cover}
+.brandrow{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.brandrow:last-child{border-bottom:0}
+.yn{display:flex;gap:6px}
+.yn button{min-width:58px;min-height:44px;border:1px solid #C9C9D0;border-radius:10px;background:#fff;cursor:pointer}
+.yn button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
 </style>
 </head>
 <body>
@@ -168,6 +176,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/></symbol>
 <symbol id="i-target" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></symbol>
 <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4zM4 7V6a2 2 0 0 1 2-2h10v3M16 13.5h.5"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></symbol>
 </svg>
 
 <header class="top"><div class="top-in">
@@ -232,6 +241,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <a class="row" href="#ranks"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span class="grow"><strong>Best DSR and leaderboard</strong><small>Ranking for every area</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#daily"><svg aria-hidden="true"><use href="#i-target"/></svg><span class="grow"><strong>Daily target</strong><small>Cartons needed each day</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#visits" data-no-dsr><svg aria-hidden="true"><use href="#i-clock"/></svg><span class="grow"><strong>Visit time</strong><small>First and last location, field hours</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+      <a class="row" href="#mvr"><svg aria-hidden="true"><use href="#i-camera"/></svg><span class="grow"><strong>Market visits (MVR)</strong><small>Shop photos and brands on the shelf</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#coverage"><svg aria-hidden="true"><use href="#i-pin"/></svg><span class="grow"><strong>Route coverage</strong><small>Planned shops visited on a day</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#stock"><svg aria-hidden="true"><use href="#i-box"/></svg><span class="grow"><strong>Stock</strong><small>Low stock and end stock</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#incentive"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="grow"><strong>Incentive</strong><small>Earned so far this month</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
@@ -373,6 +383,32 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
     <p class="note" id="updateNote" aria-live="polite">Checking for a new version</p>
     <button class="wide-btn main" id="updateBtn" type="button" hidden>Download update</button>
   </section>
+  <section class="page wrap" data-screen="mvr" hidden>
+    <h1>Market visits</h1>
+    <div id="mvrMine" hidden>
+      <div class="seg">
+        <button type="button" data-pick="mvr:route" aria-pressed="true">Today's route</button>
+        <button type="button" data-pick="mvr:all" aria-pressed="false">All my shops</button>
+      </div>
+    </div>
+    <label class="pick" id="mvrDateBox" hidden>Date<input id="mvrDate" type="date"></label>
+    <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="mvrSearch" type="search" placeholder="Search shop, route or town" aria-label="Search shop, route or town" autocomplete="off"></label>
+    <p class="note" id="mvrNote" aria-live="polite">Loading visits</p>
+    <div class="list" id="mvrList"></div>
+  </section>
+  <section class="page wrap" data-screen="mvrform" hidden>
+    <h1 id="mvrShopName"></h1>
+    <p class="note" id="mvrShopDetail"></p>
+    <video class="shot" id="mvrVideo" playsinline muted hidden></video>
+    <img class="shot" id="mvrShot" alt="Shop photo" hidden>
+    <button class="wide-btn" id="mvrCamera" type="button">Open camera</button>
+    <button class="wide-btn main" id="mvrTake" type="button" hidden>Take photo</button>
+    <p class="note" id="mvrCameraNote" aria-live="polite"></p>
+    <h2>Is each brand on the shelf?</h2>
+    <div id="mvrBrandList"></div>
+    <p class="error" id="mvrError" aria-live="polite"></p>
+    <button class="wide-btn main" id="mvrSave" type="button">Save visit</button>
+  </section>
   <section data-screen="login" hidden>
     <div class="login-top"><img src="icons/icon-512.png" width="128" height="128" alt=""><p>Bisconni Sales</p></div>
     <p class="sample">New design preview. The current app has not changed.</p>
@@ -404,11 +440,12 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
   <li><a href="#shops"><svg aria-hidden="true"><use href="#i-shops"/></svg>Shops</a></li>
   <li><a href="#reports"><svg aria-hidden="true"><use href="#i-reports"/></svg>Reports</a></li>
   <li><a href="#team"><svg aria-hidden="true"><use href="#i-team"/></svg>Team</a></li>
+  <li data-only-dsr><a href="#mvr"><svg aria-hidden="true"><use href="#i-camera"/></svg>Visits</a></li>
   <li><a href="#more"><svg aria-hidden="true"><use href="#i-more"/></svg>More</a></li>
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=8"></script>
+<script src="redesign-data.js?v=9"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -683,7 +720,7 @@ document.querySelectorAll('[data-pick]').forEach(button => {
     view[screen] = choice;
     button.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
     view.shown = 10;
-    ({shops: drawShops, reports: drawReports, team: drawTeam, role: drawRole, users: drawUsers, cat: drawCatalogue, stock: drawStock})[screen]();
+    ({shops: drawShops, reports: drawReports, team: drawTeam, role: drawRole, users: drawUsers, cat: drawCatalogue, stock: drawStock, mvr: drawMvr})[screen]();
   });
 });
 $('shopSearch').addEventListener('input', () => { view.shown = 10; drawShops(); });
@@ -1498,11 +1535,185 @@ $('updateBtn').addEventListener('click', async () => {
     $('updateBtn').disabled = false;
   }
 });
+const isDsr = () => mode === 'live' && Live.user().role === 'dsr';
+let mvrData = null, mvrShop = null, mvrAnswers = {}, mvrPicture = null, camera = null;
+
+async function openMvr() {
+  if (mode !== 'live') { $('mvrNote').textContent = 'Sign in to see market visits.'; return; }
+  const mine = isDsr(), today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Karachi'});
+  $('mvrMine').hidden = !mine;
+  $('mvrDateBox').hidden = mine;
+  if (!$('mvrDate').value) $('mvrDate').value = today;
+  const date = $('mvrDate').value;
+  $('mvrNote').textContent = 'Loading visits';
+  try {
+    const data = mine ? await Live.mvrShops() : {date, visits: await Live.mvrVisits(date)};
+    if (!mine && date !== $('mvrDate').value) return;
+    mvrData = data;
+    drawMvr();
+  } catch (err) {
+    $('mvrNote').textContent = 'Visits could not load. Check your internet and open this screen again.';
+  }
+}
+function drawMvr() {
+  if (!mvrData) return;
+  const words = $('mvrSearch').value.trim().toLowerCase(), has = list => list.join(' ').toLowerCase().includes(words);
+  if (mvrData.shops) {
+    const pool = mvrData.shops.filter(s => view.mvr === 'all' || s.planned), done = pool.filter(s => s.visit).length;
+    const found = pool.filter(s => has([s.name, s.code, s.pjp, s.town])).sort((a, b) => !!a.visit - !!b.visit), shown = found.slice(0, 80);
+    $('mvrNote').textContent = !pool.length ? 'No shops on today\'s route. Open All my shops.'
+      : done + ' done, ' + (pool.length - done) + ' pending.' + (found.length > shown.length ? ' Search to find more shops.' : '');
+    $('mvrList').hidden = !shown.length;
+    $('mvrList').replaceChildren(...shown.map(s => {
+      const row = make('button', 'row'), text = make('span', 'grow');
+      row.type = 'button';
+      text.append(make('strong', '', s.name), make('small', '', [s.pjp, s.town].filter(Boolean).join(', ')));
+      row.append(icon('shops'), text, make('span', s.visit ? 'tag' : 'tag low', s.visit ? 'Done' : 'Pending'));
+      row.addEventListener('click', () => { mvrShop = s; location.hash = 'mvrform'; });
+      return row;
+    }));
+    return;
+  }
+  const found = mvrData.visits.filter(v => has([v.shop_name, v.shop_code, v.dsr, v.town, v.pjp])), shown = found.slice(0, 150);
+  $('mvrNote').textContent = found.length ? found.length + (found.length === 1 ? ' visit' : ' visits') + (found.length > shown.length ? '. Search to find more.' : '.') : 'No visits were saved for this day.';
+  $('mvrList').hidden = !shown.length;
+  $('mvrList').replaceChildren(...shown.map(v => {
+    const box = make('details', 'person'), head = make('summary'), text = make('span', 'grow'), body = make('div', 'skus');
+    const brands = Object.entries(v.brands || {}), yes = brands.filter(b => b[1] === true).map(b => b[0]), no = brands.filter(b => b[1] !== true).map(b => b[0]);
+    text.append(make('strong', '', v.shop_name || v.shop_code), make('small', '', v.dsr + ', ' + clockTime(v.created_at)));
+    head.append(text, make('span', 'pct', yes.length + ' / ' + brands.length), icon('next'));
+    body.append(make('p', 'note', 'On the shelf: ' + (yes.join(', ') || 'none')), make('p', 'note', 'Missing: ' + (no.join(', ') || 'none')));
+    box.append(head, body);
+    box.addEventListener('toggle', async () => {
+      if (!box.open || box.dataset.loaded || !v.photo_path) return;
+      box.dataset.loaded = '1';
+      try {
+        const img = make('img', 'shot');
+        img.alt = 'Shop photo';
+        img.src = await Live.mvrPhoto(v.photo_path);
+        body.prepend(img);
+      } catch (err) {
+        delete box.dataset.loaded;
+        body.prepend(make('p', 'note', 'The photo could not load. Close this visit and open it again.'));
+      }
+    });
+    return box;
+  }));
+}
+$('mvrSearch').addEventListener('input', drawMvr);
+$('mvrDate').addEventListener('change', openMvr);
+
+function stopCamera() {
+  if (camera) camera.getTracks().forEach(t => t.stop());
+  camera = null;
+  $('mvrVideo').srcObject = null;
+  $('mvrVideo').hidden = $('mvrTake').hidden = true;
+}
+async function openMvrForm() {
+  const shop = mvrShop;
+  if (!shop) { location.hash = 'mvr'; return; }
+  stopCamera();
+  mvrPicture = null;
+  mvrAnswers = {...((shop.visit && shop.visit.brands) || {})};
+  $('mvrShopName').textContent = shop.name;
+  $('mvrShopDetail').textContent = [shop.pjp, shop.town].filter(Boolean).join(', ');
+  $('mvrShot').hidden = true;
+  $('mvrCamera').hidden = false;
+  $('mvrCamera').textContent = shop.visit ? 'Take a new photo' : 'Open camera';
+  $('mvrCameraNote').textContent = shop.visit ? 'A photo is already saved for today.' : 'A shop photo is needed.';
+  $('mvrError').textContent = '';
+  $('mvrBrandList').replaceChildren(...Live.mvrBrands().map(group => {
+    const box = make('div'), list = make('div', 'list');
+    group.brands.forEach(name => {
+      const row = make('div', 'brandrow'), choice = make('div', 'yn');
+      choice.setAttribute('role', 'group');
+      choice.setAttribute('aria-label', name);
+      [['Yes', true], ['No', false]].forEach(([label, value]) => {
+        const b = make('button', '', label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(mvrAnswers[name] === value));
+        b.addEventListener('click', () => {
+          mvrAnswers[name] = value;
+          choice.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+          $('mvrError').textContent = '';
+        });
+        choice.append(b);
+      });
+      row.append(make('span', 'grow', name), choice);
+      list.append(row);
+    });
+    box.append(make('h2', '', group.name), list);
+    return box;
+  }));
+  if (shop.visit && shop.visit.photo_path) {
+    try {
+      const url = await Live.mvrPhoto(shop.visit.photo_path);
+      if (mvrShop === shop && !camera && !mvrPicture) { $('mvrShot').src = url; $('mvrShot').hidden = false; }
+    } catch (err) { console.warn('Saved photo could not load', err); }
+  }
+}
+$('mvrCamera').addEventListener('click', async () => {
+  $('mvrCameraNote').textContent = 'Opening the camera';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 960}}, audio: false});
+    stopCamera();
+    if (location.hash !== '#mvrform') { stream.getTracks().forEach(t => t.stop()); return; }
+    camera = stream;
+    $('mvrVideo').srcObject = stream;
+    $('mvrShot').hidden = $('mvrCamera').hidden = true;
+    $('mvrVideo').hidden = $('mvrTake').hidden = false;
+    $('mvrCameraNote').textContent = '';
+    await $('mvrVideo').play();
+  } catch (err) {
+    stopCamera();
+    $('mvrCamera').hidden = false;
+    $('mvrCameraNote').textContent = 'The camera could not open. Allow camera for this app in your phone settings, then try again.';
+  }
+});
+$('mvrTake').addEventListener('click', () => {
+  const video = $('mvrVideo'), scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+  if (!video.videoWidth) { $('mvrCameraNote').textContent = 'The camera is still starting. Try again.'; return; }
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvas.toBlob(blob => {
+    if (!blob) { $('mvrCameraNote').textContent = 'The photo was not taken. Try again.'; return; }
+    mvrPicture = blob;
+    stopCamera();
+    const old = $('mvrShot').src;
+    if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+    $('mvrShot').src = URL.createObjectURL(blob);
+    $('mvrShot').hidden = $('mvrCamera').hidden = false;
+    $('mvrCamera').textContent = 'Take a new photo';
+    $('mvrCameraNote').textContent = 'Photo ready.';
+    $('mvrError').textContent = '';
+  }, 'image/jpeg', 0.78);
+});
+$('mvrSave').addEventListener('click', async () => {
+  const shop = mvrShop, note = $('mvrError'), names = Live.mvrBrands().flatMap(g => g.brands);
+  const left = names.filter(n => typeof mvrAnswers[n] !== 'boolean');
+  if (!mvrPicture && !(shop.visit && shop.visit.photo_path)) { note.textContent = 'Take a photo of the shop first.'; return; }
+  if (left.length) { note.textContent = 'Choose Yes or No for: ' + left.slice(0, 3).join(', ') + (left.length > 3 ? ' and ' + (left.length - 3) + ' more' : '') + '.'; return; }
+  $('mvrSave').disabled = true;
+  note.textContent = 'Saving. Keep this screen open.';
+  try {
+    shop.visit = await Live.saveMvr(shop, mvrData.date, Object.fromEntries(names.map(n => [n, mvrAnswers[n]])), mvrPicture);
+    note.textContent = '';
+    mvrPicture = null;
+    toast('Visit saved for ' + shop.name + '.');
+    location.hash = 'mvr';
+  } catch (err) {
+    note.textContent = err.help || 'The visit was not saved. Check your internet and tap Save again.';
+  } finally {
+    $('mvrSave').disabled = false;
+  }
+});
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
   const want = location.hash.slice(1);
   const role = mode === 'login' ? '' : roleNow();
-  const closed = want === 'login' || (['team', 'visits'].includes(want) && role === 'dsr') || (['upload', 'users', 'route', 'files'].includes(want) && role !== 'admin');
+  const closed = want === 'login' || (['team', 'visits'].includes(want) && role === 'dsr') || (['upload', 'users', 'route', 'files'].includes(want) && role !== 'admin') || (want === 'mvrform' && !isDsr());
   const id = mode === 'login' ? 'login' : !closed && all.some(s => s.dataset.screen === want) ? want : 'home';
   all.forEach(s => { s.hidden = s.dataset.screen !== id; });
   document.body.classList.toggle('signed-out', id === 'login');
@@ -1514,8 +1725,10 @@ function openScreen() {
   if (id === 'stock') openStock();
   if (id === 'incentive') openIncentive();
   if (id === 'update') checkUpdate();
+  if (id === 'mvr') openMvr();
+  if (id === 'mvrform') openMvrForm(); else stopCamera();
   document.querySelectorAll('.menu a').forEach(a => {
-    if (a.hash === '#' + (['upload', 'users', 'route', 'catalogue', 'password', 'files', 'update'].includes(id) ? 'more' : ['ranks', 'daily', 'visits', 'coverage', 'stock', 'incentive'].includes(id) ? 'reports' : id)) a.setAttribute('aria-current', 'page');
+    if (a.hash === '#' + (['upload', 'users', 'route', 'catalogue', 'password', 'files', 'update'].includes(id) ? 'more' : ['ranks', 'daily', 'visits', 'coverage', 'stock', 'incentive'].includes(id) || (['mvr', 'mvrform'].includes(id) && role !== 'dsr') ? 'reports' : id === 'mvrform' ? 'mvr' : id)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);
