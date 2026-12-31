@@ -554,6 +554,13 @@
     return shops.filter(r => keys.has(pjpKey(r[4])));
   }
 
+  // Same as the current app: the plan for a date is the next working day's route. Fridays are off.
+  function nextWorkingDay(iso) {
+    const d = new Date(iso + 'T00:00:00Z');
+    do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === OFF_WEEKDAY);
+    return d.toISOString().slice(0, 10);
+  }
+
   async function coverage(date) {
     await ready();
     const visited = new Set();
@@ -566,7 +573,7 @@
       if (data.length < 1000) break;
     }
     return [...raw.team.values()].map(p => {
-      const shops = routeShops(p.code, date).map(r => ({name: r[3] || r[2], detail: [r[4], r[6]].filter(Boolean).join(', '), done: visited.has(p.code + '|' + r[2])}));
+      const shops = routeShops(p.code, nextWorkingDay(date)).map(r => ({name: r[3] || r[2], detail: [r[4], r[6]].filter(Boolean).join(', '), done: visited.has(p.code + '|' + r[2])}));
       return {name: p.name, planned: shops.length, visited: shops.filter(s => s.done).length, shops};
     }).filter(p => p.planned);
   }
