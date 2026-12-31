@@ -1,6 +1,6 @@
 // Bisconni Sales service worker: cache the app shell only.
 // NEVER cache Supabase API/auth responses (sales data stays server-side).
-const CACHE = 'bisconni-sales-v60';
+const CACHE = 'bisconni-sales-v61';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
     e.respondWith(
       fetch(e.request, {cache:'no-store'}).then(r => {
-        if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); }
+        if (r && r.ok && (url.pathname.endsWith('/') || url.pathname.endsWith('/index.html'))) { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); }
         return r;
       }).catch(() => caches.match('./index.html'))
     );
