@@ -319,9 +319,20 @@
     if (worst && worst.gap > 0) fixes.push({icon: 'box', title: worst.name + ' is ' + worst.gap.toLocaleString('en-US') + ' cartons behind', detail: 'Biggest product gap this month', screen: 'reports'});
     if (behind && viewer.role !== 'dsr') fixes.push({icon: 'team', title: behind + (behind === 1 ? ' DSR is' : ' DSRs are') + ' behind', detail: 'See who needs support', screen: 'team'});
 
+    // Totals for everyone in view, with the same formulas as the ranking.
+    const sum = get => [...team.values()].reduce((a, p) => a + get(p), 0);
+    const whole = n => Math.round(n).toLocaleString('en-US');
+    const part = (name, good, all, unit) => ({name, value: all ? (100 * good / all).toFixed(1) + '%' : 'No data', detail: all ? whole(good) + ' of ' + whole(all) + unit : 'Report not uploaded yet'});
+    const bills = sum(p => p.invoices.size);
+    const keys = [
+      part('Strike rate', sum(p => p.ecoGood), sum(p => p.eco), ''),
+      part('CP', sum(p => p.goodCalls), sum(p => p.calls), ' calls'),
+      part('UP', sum(p => p.productive), sum(p => p.shops), ' shops'),
+      {name: 'LPPC', value: bills ? (sum(p => p.lines.size) / bills).toFixed(2) : 'No data', detail: 'Products per bill'}
+    ];
     raw = {data, team, directory, baseline, stock, viewer, day, done, contact, names: byName};
     return {
-      home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes, best},
+      home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes, best, keys},
       lists: {
         dayLabel: label(day), noOrder, team: members, ranks,
         today: [...today.values()].filter(s => s.ctn > 0).sort((a, b) => b.ctn - a.ctn)
