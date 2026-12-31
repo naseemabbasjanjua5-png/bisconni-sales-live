@@ -13,7 +13,8 @@
     auth: {storageKey: 'bisconni-redesign', persistSession: true, autoRefreshToken: true}
   });
   const LOCK_ADMIN = false; // Set to true when this page replaces the current app.
-  let cache = null, cachedAt = 0, owners = new Map(), me = null, scope = null, staff = [];
+  const PUBLISH_RANKS = false; // Set to true when this page replaces the current app.
+  let cache = null, cachedAt = 0, owners = new Map(), me = null, scope = null, staff = [], field = [], published = false;
 
   const canon = s => { const k = String(s || '').trim(); return BRAND_ALIASES[k] || k; };
 
@@ -116,16 +117,17 @@
   async function build() {
     const viewer = scope || {role: me.role, tsm: me.tsm, code: me.dsr_code, name: me.display_name || me.username};
     const inScope = (code, tsm) => viewer.role === 'admin' || (viewer.role === 'tsm' ? tsm === viewer.tsm : code === viewer.code);
-    const [app, people, places] = await Promise.all([
-      sb.from('app_data').select('dsr_code, dataset, payload').in('dataset', ['dump', 'universe', 'target', 'shop_contacts']),
+    const [app, people, places, board] = await Promise.all([
+      sb.from('app_data').select('dsr_code, dataset, payload').in('dataset', ['dump', 'universe', 'target', 'shop_contacts', 'kpi', 'penetration', 'fieldtime']),
       sb.from('profiles').select('dsr_code, display_name, tsm').eq('role', 'dsr'),
-      sb.from('dsr_locations').select('dsr_code, lat, lng, updated_at')
+      sb.from('dsr_locations').select('dsr_code, lat, lng, updated_at'),
+      sb.from('best_dsr_public').select('payload, updated_at').eq('id', 1).maybeSingle()
     ]);
     if (app.error) throw app.error;
     if (people.error) throw people.error;
     if (me.role === 'admin') staff = people.data.filter(p => p.dsr_code).map(p => ({code: p.dsr_code, name: p.display_name || p.dsr_code, tsm: p.tsm || ''}));
 
-    const data = {dump: [], universe: [], target: [], shop_contacts: []};
+    const data = {dump: [], universe: [], target: [], shop_contacts: [], kpi: [], penetration: [], fieldtime: []};
     app.data.forEach(row => {
       if (Array.isArray(row.payload)) row.payload.forEach(r => data[row.dataset].push(r));
     });
@@ -140,7 +142,7 @@
     const team = new Map(), byName = new Map();
     people.data.forEach(p => {
       if (!p.dsr_code || !inScope(p.dsr_code, p.tsm)) return;
-      team.set(p.dsr_code, {code: p.dsr_code, name: p.display_name || p.dsr_code, route: p.tsm || 'No TSM', target: 0, sold: 0, visited: 0, shops: 0});
+      team.set(p.dsr_code, {code: p.dsr_code, name: p.display_name || p.dsr_code, route: p.tsm || 'No TSM', target: 0, sold: 0, visited: 0, shops: 0, productive: 0, calls: 0, goodCalls: 0, eco: 0, ecoGood: 0, own: new Set(), invoices: new Set(), lines: new Set()});
       byName.set(normName(p.display_name), p.dsr_code);
     });
     const addName = (code, name) => {
@@ -149,7 +151,7 @@
     };
     if (me.role !== 'admin') data.universe.forEach(r => {
       if (!r[0] || team.has(r[0]) || (viewer.role === 'dsr' && r[0] !== viewer.code)) return;
-      team.set(r[0], {code: r[0], name: r[1] || r[0], route: viewer.tsm || viewer.name, target: 0, sold: 0, visited: 0, shops: 0});
+      team.set(r[0], {code: r[0], name: r[1] || r[0], route: viewer.tsm || viewer.name, target: 0, sold: 0, visited: 0, shops: 0, productive: 0, calls: 0, goodCalls: 0, eco: 0, ecoGood: 0, own: new Set(), invoices: new Set(), lines: new Set()});
     });
     data.universe.forEach(r => addName(r[0], r[1]));
     data.dump.forEach(r => addName(r[1], r[2]));
@@ -193,6 +195,9 @@
       person.sold += ctn;
       b.sold += ctn;
       bought.add(r[3]);
+      person.own.add(r[3]);
+      person.invoices.add(r[5]);
+      person.lines.add(r[5] + '|' + r[9]);
       if (r[0] === day) {
         const shop = today.get(r[3]) || {code: r[3], dsr: person.name, name: r[4] || r[3], pjp: r[6], ctn: 0};
         shop.ctn += ctn;
@@ -211,12 +216,64 @@
       if (!person || seen.has(r[2])) return;
       seen.add(r[2]);
       person.shops++;
+      if (person.own.has(r[2])) person.productive++;
       if (bought.has(r[2])) { person.visited++; return; }
       const place = [r[4], r[6]].filter(Boolean).join(', ');
       noOrder.push({name: r[3] || r[2], detail: place + (last.has(r[2]) ? ', last order ' + label(last.get(r[2])) : ''), ...contact(r[2]), dsr: person.name, town: r[6] || ''});
     });
     noOrder.sort((a, b) => a.detail.localeCompare(b.detail) || a.name.localeCompare(b.name));
 
+    // Ranking, same score as the current app: achievement 35, calls 25, shops 20, products per bill 10, strike 10.
+    field = data.fieldtime;
+    data.kpi.forEach(r => {
+      const p = team.get(r[0]);
+      if (p) { p.calls += Number(r[2]) || 0; p.goodCalls += Number(r[3]) || 0; }
+    });
+    data.penetration.forEach(r => {
+      const p = team.get(r[0]);
+      if (p) { p.eco += Number(r[2]) || 0; p.ecoGood += Number(r[3]) || 0; }
+    });
+    const cap = v => Math.max(0, Math.min(100, v || 0));
+    team.forEach(p => {
+      p.kpi = {
+        ach: p.target ? 100 * p.sold / p.target : 0,
+        cp: p.calls ? 100 * p.goodCalls / p.calls : 0,
+        up: p.shops ? 100 * p.productive / p.shops : 0,
+        lppc: p.invoices.size ? p.lines.size / p.invoices.size : 0,
+        strike: p.eco ? 100 * p.ecoGood / p.eco : 0
+      };
+      p.score = (35 * cap(p.kpi.ach) + 25 * cap(p.kpi.cp) + 20 * cap(p.kpi.up) + 10 * cap(p.kpi.strike)) / 100 + 10 * Math.min(p.kpi.lppc, 6) / 6;
+    });
+    const rank = rows => [...rows].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+      .map((p, i) => ({rank: i + 1, dsr: p.code, name: p.name, kpi: p.kpi, score: p.score}));
+    const saved = (board.data && board.data.payload) || {};
+    const source = Array.isArray(saved) ? {Hafizabad: saved} : saved.belts || {};
+    const belts = {};
+    Object.keys(source).forEach(name => {
+      const rows = Array.isArray(source[name]) ? source[name] : [];
+      if (viewer.role !== 'admin') {
+        belts[name] = [...rows].sort((a, b) => (a.rank || 99) - (b.rank || 99) || b.score - a.score);
+        return;
+      }
+      const lead = rows.map(r => team.get(r.dsr)).find(Boolean);
+      belts[name] = rank([...team.values()].filter(p => name === 'All Area' || (lead && p.route === lead.route)));
+    });
+    if (viewer.role === 'admin' && !belts['All Area']) belts['All Area'] = rank(team.values());
+    const areas = Object.keys(belts).sort((a, b) => (b === 'All Area') - (a === 'All Area') || a.localeCompare(b));
+    const isMine = r => viewer.role === 'dsr' ? r.dsr === viewer.code : team.has(r.dsr);
+    const area = viewer.role === 'admin' ? 'All Area' : areas.find(n => n !== 'All Area' && belts[n].some(isMine)) || areas[0] || '';
+    const top = (belts[area] || [])[0];
+    const best = top && top.score > 0 ? {name: top.name, score: Number(top.score), area} : null;
+    const ranks = {belts, areas, area, code: viewer.role === 'dsr' ? viewer.code : '', updated: viewer.role !== 'admin' && board.data ? board.data.updated_at : ''};
+    if (PUBLISH_RANKS && viewer.role === 'admin' && !published) {
+      published = true;
+      const cut = (n, d) => Number(Number(n).toFixed(d)), out = {};
+      areas.forEach(n => {
+        out[n] = belts[n].map(r => ({...r, score: cut(r.score, 1), kpi: {ach: cut(r.kpi.ach, 1), cp: cut(r.kpi.cp, 1), up: cut(r.kpi.up, 1), lppc: cut(r.kpi.lppc, 2), strike: cut(r.kpi.strike, 1)}}));
+      });
+      sb.from('best_dsr_public').upsert({id: 1, payload: {v: 2, belts: out}, updated_at: new Date().toISOString()})
+        .then(({error}) => { if (error) published = false; });
+    }
     const spots = new Map((places.data || []).map(p => [p.dsr_code, p]));
     const members = [...team.values()].filter(p => p.target || p.sold || p.shops).map(p => {
       const spot = spots.get(p.code);
@@ -235,9 +292,9 @@
     if (behind && viewer.role !== 'dsr') fixes.push({icon: 'team', title: behind + (behind === 1 ? ' DSR is' : ' DSRs are') + ' behind', detail: 'See who needs support', screen: 'team'});
 
     return {
-      home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes},
+      home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes, best},
       lists: {
-        dayLabel: label(day), noOrder, team: members,
+        dayLabel: label(day), noOrder, team: members, ranks,
         today: [...today.values()].filter(s => s.ctn > 0).sort((a, b) => b.ctn - a.ctn)
           .map(s => ({name: s.name, detail: (s.pjp ? s.pjp + ', ' : '') + s.ctn.toFixed(1) + ' cartons', ...contact(s.code), dsr: s.dsr, town: towns.get(s.code) || ''})),
         month: products.map(b => ({name: b.name, target: b.target, sold: b.sold})),
@@ -453,5 +510,20 @@
       .filter(p => p.lat && p.lng && (p.accuracy == null || p.accuracy <= 100));
   }
 
-  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, user: () => me, staff: () => staff};
+  // First and last recorded location for each DSR in view, plus field hours from the uploaded file.
+  async function visits(date) {
+    const start = new Date(date + 'T00:00:00+05:00').toISOString(), end = new Date(new Date(start).getTime() + 86400000).toISOString();
+    const {lists} = await (cache || load());
+    return Promise.all(lists.team.map(async p => {
+      const ask = ascending => sb.from('dsr_location_history').select('recorded_at', {count: 'exact'}).eq('dsr_code', p.code)
+        .gte('recorded_at', start).lt('recorded_at', end).order('recorded_at', {ascending}).limit(1);
+      const [first, last] = await Promise.all([ask(true), ask(false)]);
+      if (first.error || last.error) throw first.error || last.error;
+      const mine = field.filter(r => r[0] === p.code && (!r[3] || r[3] <= date));
+      const latest = mine.reduce((a, r) => (r[3] || '') > a ? r[3] : a, '');
+      const hours = mine.filter(r => (r[3] || '') === latest).reduce((a, r) => a + (Number(r[2]) || 0), 0);
+      return {name: p.name, route: p.route, first: first.data.length ? first.data[0].recorded_at : '', last: last.data.length ? last.data[0].recorded_at : '', updates: first.count || 0, hours: mine.length ? hours : null};
+    }));
+  }
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, user: () => me, staff: () => staff};
 })();
