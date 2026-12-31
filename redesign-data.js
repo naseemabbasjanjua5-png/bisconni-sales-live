@@ -14,12 +14,12 @@
   {name:"Others",brands:["Zeera Cookies"]}
 ];
 
-  // Separate session, so this preview never signs the current app in or out.
+  // Same session as the old app, so people who are signed in stay signed in.
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: {storageKey: 'bisconni-redesign', persistSession: true, autoRefreshToken: true}
+    auth: {persistSession: true, autoRefreshToken: true}
   });
-  const LOCK_ADMIN = false; // Set to true when this page replaces the current app.
-  const PUBLISH_RANKS = false; // Set to true when this page replaces the current app.
+  const LOCK_ADMIN = true;
+  const PUBLISH_RANKS = true;
   let cache = null, cachedAt = 0, owners = new Map(), me = null, scope = null, staff = [], field = [], published = false, raw = null;
 
   const canon = s => { const k = String(s || '').trim(); return BRAND_ALIASES[k] || k; };
@@ -76,7 +76,11 @@
     me = await profile();
     if (!me) return 'out';
     if (!['admin', 'tsm', 'dsr'].includes(me.role)) { await signOut(); return 'out'; }
-    return await deviceAllowed() ? 'in' : 'blocked';
+    if (!await deviceAllowed()) return 'blocked';
+    const bridge = window.AndroidBridge;
+    sb.rpc('record_app_activity', {p_platform: bridge && typeof bridge.getDeviceId === 'function' ? 'apk' : 'web', p_label: navigator.userAgent.slice(0, 160)})
+      .then(({error}) => { if (error) console.warn('Activity not recorded', error.message); });
+    return 'in';
   }
 
   async function askReset() {
