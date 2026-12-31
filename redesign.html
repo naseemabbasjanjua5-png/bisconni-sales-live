@@ -65,6 +65,30 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .menu li{flex:1}
 .menu a{display:grid;justify-items:center;gap:2px;padding:8px 0 6px;min-height:56px;border-radius:10px;text-decoration:none;font-size:12px;color:var(--ink-2)}
 .menu a[aria-current=page]{color:var(--brand);background:var(--brand-soft);font-weight:600}
+.page h1{font-size:22px;font-weight:600;padding:20px 16px 12px}
+.seg{display:flex;gap:4px;margin:0 16px 12px;padding:4px;background:#E6E7EB;border-radius:12px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;color:#4A4851;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--brand);font-weight:600}
+.search{display:flex;align-items:center;gap:10px;margin:0 16px 14px;padding:0 14px;background:#fff;border:1px solid #C9C9D0;border-radius:12px;color:var(--ink-2)}
+.search:focus-within{outline:3px solid #6FA8E8;outline-offset:-1px}
+.search input{flex:1;min-width:0;min-height:48px;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)}
+.act{width:48px;height:48px;flex:none;display:grid;place-items:center;border:1px solid #D6D6DC;border-radius:10px;color:var(--brand)}
+.act:active{background:var(--brand-soft)}
+.note{padding:12px 16px;font-size:13px;color:var(--ink-2)}
+.wide-btn{display:block;width:calc(100% - 32px);min-height:50px;margin:4px 16px 12px;border:1px solid var(--brand);border-radius:12px;background:#fff;color:var(--brand);font-weight:600;cursor:pointer}
+.wide-btn.main{background:var(--brand);color:#fff}
+.prod{padding:14px 16px;border-bottom:1px solid var(--line)}
+.prod:last-child{border-bottom:0}
+.prod strong{font-weight:500}
+.prod small{font-size:13px;color:var(--ink-2)}
+.line{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pct{font-weight:600;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:10px;margin:10px 0;background:#E6E7EB;border-radius:2px}
+.bar i{display:block;height:100%;background:#1B6B45;border-radius:2px}
+.bar.low i{background:#C77A12}
+.bar b{position:absolute;top:-4px;width:2px;height:18px;background:var(--ink)}
+.tag{font-size:12px;padding:3px 8px;border-radius:4px;background:#E3F3EA;color:#1B6B45;white-space:nowrap}
+.tag.low{background:var(--amber-soft);color:var(--amber)}
 </style>
 </head>
 <body>
@@ -78,6 +102,9 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5M19 4v4h-4"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
 </svg>
 
 <header class="top"><div class="top-in">
@@ -107,8 +134,30 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
       <div class="fix wrap"><h2>Fix today</h2><div class="list" id="fixes"></div></div>
     </div>
   </section>
-  <section class="soon wrap" data-screen="shops" hidden><h1>Shops</h1><p>This screen comes in step 2.</p></section>
-  <section class="soon wrap" data-screen="reports" hidden><h1>Reports</h1><p>This screen comes in step 2.</p></section>
+  <section class="page wrap" data-screen="shops" hidden>
+    <p class="sample" data-sample hidden>Sample data, not real sales</p>
+    <h1>Shops</h1>
+    <div class="seg">
+      <button type="button" data-pick="shops:noOrder" aria-pressed="true">No order</button>
+      <button type="button" data-pick="shops:today" aria-pressed="false">Ordered today</button>
+    </div>
+    <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="shopSearch" type="search" placeholder="Search shop or route" aria-label="Search shop or route" autocomplete="off"></label>
+    <div class="list" id="shopList"></div>
+    <p class="note" id="shopNote" aria-live="polite">Loading shops</p>
+    <button class="wide-btn" id="shopMore" type="button" hidden>Show more shops</button>
+  </section>
+  <section class="page wrap" data-screen="reports" hidden>
+    <p class="sample" data-sample hidden>Sample data, not real sales</p>
+    <h1>Target and sales</h1>
+    <div class="seg">
+      <button type="button" data-pick="reports:day" aria-pressed="false">Today</button>
+      <button type="button" data-pick="reports:month" aria-pressed="true">This month</button>
+    </div>
+    <div class="list" id="reportList"></div>
+    <p class="note" id="reportNote">Loading report</p>
+    <button class="wide-btn main" id="shareReport" type="button">Share report</button>
+    <p class="note" id="shareNote" aria-live="polite"></p>
+  </section>
   <section class="soon wrap" data-screen="team" hidden><h1>Team</h1><p>This screen comes in step 3.</p></section>
   <section class="soon wrap" data-screen="more" hidden><h1>More</h1><p>This screen comes in step 3.</p></section>
 </main>
@@ -242,6 +291,151 @@ async function loadHome() {
     $('chartBox').hidden = $('details').hidden = true;
   }
 }
+
+const SAMPLE_LISTS = {
+  noOrder: Array.from({length: 38}, (_, i) => ({
+    name: 'Sample shop ' + (i + 1),
+    detail: 'Route ' + (i % 4 + 1) + ', last order ' + (62 - i) + ' days ago',
+    phone: i % 3 < 2 ? '0000000000' : '',
+    location: i % 3 === 0 ? 'Lahore, Pakistan' : ''
+  })),
+  today: Array.from({length: 61}, (_, i) => ({
+    name: 'Sample shop ' + (i + 39),
+    detail: 'Route ' + (i % 4 + 1) + ', ' + (i < 44 ? 7 : 6) + ' cartons',
+    phone: '', location: ''
+  })),
+  month: [
+    {name: 'Cream biscuits', target: 4200, sold: 2562},
+    {name: 'Plain biscuits', target: 3600, sold: 3024},
+    {name: 'Cookies', target: 2700, sold: 2214},
+    {name: 'Wafers', target: 2000, sold: 1510}
+  ],
+  day: [
+    {name: 'Cream biscuits', target: 156, sold: 101},
+    {name: 'Plain biscuits', target: 133, sold: 129},
+    {name: 'Cookies', target: 100, sold: 104},
+    {name: 'Wafers', target: 74, sold: 76}
+  ]
+};
+
+// Later: replace this with your Supabase query.
+async function getListData() { return SAMPLE_LISTS; }
+
+const view = {shops: 'noOrder', reports: 'month', shown: 10};
+let lists = null, homeData = null;
+
+function make(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function action(iconName, label, href) {
+  const a = make('a', 'act');
+  a.href = href;
+  a.setAttribute('aria-label', label);
+  a.append(icon(iconName));
+  return a;
+}
+
+function drawShops() {
+  if (!lists) return;
+  document.querySelector('[data-pick="shops:noOrder"]').textContent = 'No order (' + lists.noOrder.length + ')';
+  document.querySelector('[data-pick="shops:today"]').textContent = 'Ordered today (' + lists.today.length + ')';
+  const words = $('shopSearch').value.trim().toLowerCase();
+  const found = lists[view.shops].filter(s => (s.name + ' ' + s.detail).toLowerCase().includes(words));
+  const visible = found.slice(0, view.shown);
+  $('shopList').hidden = !visible.length;
+  $('shopList').replaceChildren(...visible.map(s => {
+    const row = make('div', 'row'), text = make('span', 'grow');
+    text.append(make('strong', '', s.name), make('small', '', s.detail));
+    row.append(text);
+    if (s.phone) row.append(action('phone', 'Call ' + s.name, 'tel:' + s.phone.replace(/[^\d+]/g, '')));
+    if (s.location) {
+      const map = action('pin', 'Directions to ' + s.name, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.location));
+      map.target = '_blank';
+      map.rel = 'noopener';
+      row.append(map);
+    }
+    return row;
+  }));
+  $('shopNote').textContent = found.length ? 'Showing ' + visible.length + ' of ' + found.length + ' shops'
+    : words ? 'No shop matches this search. Check the spelling or try the route number.' : 'No shops in this list.';
+  $('shopMore').hidden = visible.length >= found.length;
+}
+
+function percent(p) { return (p.target ? p.sold / p.target * 100 : 0).toFixed(1) + '%'; }
+
+function drawReports() {
+  if (!lists || !homeData) return;
+  const month = view.reports === 'month', c = calculate(homeData);
+  const pace = month ? 1 - c.left * c.daily / homeData.target : 1;
+  $('reportList').replaceChildren(...lists[view.reports].map(p => {
+    const gap = Math.round(p.sold - p.target * pace), low = gap < 0;
+    const box = make('div', 'prod'), top = make('div', 'line'), end = make('div', 'line');
+    const bar = make('div', low ? 'bar low' : 'bar'), fill = make('i');
+    top.append(make('strong', '', p.name), make('span', 'pct', percent(p)));
+    fill.style.width = Math.min(100, parseFloat(percent(p))) + '%';
+    bar.append(fill);
+    if (pace < 1) {
+      const mark = make('b');
+      mark.style.left = pace * 100 + '%';
+      bar.append(mark);
+    }
+    end.append(make('small', '', fmt(p.sold) + ' of ' + fmt(p.target) + ' cartons'),
+      make('span', low ? 'tag low' : 'tag', gap === 0 ? 'On target' : fmt(Math.abs(gap)) + (low ? ' behind' : ' ahead')));
+    box.append(top, bar, end);
+    return box;
+  }));
+  $('reportNote').textContent = pace < 1
+    ? 'The black line shows where sales should be today: ' + (pace * 100).toFixed(1) + '%.'
+    : 'Compared with the full target.';
+}
+
+async function shareReport() {
+  if (!lists || !homeData) return;
+  const month = view.reports === 'month';
+  const date = new Date(homeData.year, homeData.month - 1, homeData.today).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'});
+  const text = ['Bisconni Sales, ' + homeData.area + (homeData.sample ? ' (sample data)' : ''),
+    (month ? 'This month to ' : 'Today, ') + date,
+    ...lists[view.reports].map(p => p.name + ': ' + fmt(p.sold) + ' of ' + fmt(p.target) + ' cartons (' + percent(p) + ')')].join('\n');
+  $('shareNote').textContent = '';
+  try {
+    if (navigator.share) { await navigator.share({text}); return; }
+    await navigator.clipboard.writeText(text);
+    $('shareNote').textContent = 'Report copied. Paste it in WhatsApp.';
+  } catch (err) {
+    if (err.name !== 'AbortError') $('shareNote').textContent = 'Sharing did not work. Take a screenshot instead.';
+  }
+}
+
+async function loadLists() {
+  try {
+    const result = await Promise.all([getHomeData(), getListData()]);
+    homeData = result[0];
+    lists = result[1];
+    document.querySelectorAll('[data-sample]').forEach(e => { e.hidden = !homeData.sample; });
+    drawShops();
+    drawReports();
+  } catch (err) {
+    $('shopNote').textContent = $('reportNote').textContent = 'Could not load. Check your internet, then tap refresh.';
+  }
+}
+
+document.querySelectorAll('[data-pick]').forEach(button => {
+  button.addEventListener('click', () => {
+    const [screen, choice] = button.dataset.pick.split(':');
+    view[screen] = choice;
+    button.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    if (screen === 'shops') { view.shown = 10; drawShops(); } else drawReports();
+  });
+});
+$('shopSearch').addEventListener('input', () => { view.shown = 10; drawShops(); });
+$('shopMore').addEventListener('click', () => { view.shown += 20; drawShops(); });
+$('shareReport').addEventListener('click', shareReport);
+$('refresh').addEventListener('click', loadLists);
+loadLists();
 
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
