@@ -187,7 +187,7 @@
 
     const brands = new Map();
     const brand = name => {
-      if (!brands.has(name)) brands.set(name, {name, target: 0, sold: 0, day: 0});
+      if (!brands.has(name)) brands.set(name, {name, target: 0, sold: 0, day: 0, shops: new Set()});
       return brands.get(name);
     };
 
@@ -217,6 +217,7 @@
       soldByDay[n] = (soldByDay[n] || 0) + ctn;
       person.sold += ctn;
       b.sold += ctn;
+      b.shops.add(r[3]);
       bought.add(r[3]);
       person.own.add(r[3]);
       person.invoices.add(r[5]);
@@ -321,7 +322,8 @@
         dayLabel: label(day), noOrder, team: members, ranks,
         today: [...today.values()].filter(s => s.ctn > 0).sort((a, b) => b.ctn - a.ctn)
           .map(s => ({name: s.name, detail: (s.pjp ? s.pjp + ', ' : '') + s.ctn.toFixed(1) + ' cartons', ...contact(s.code), dsr: s.dsr, town: towns.get(s.code) || ''})),
-        month: products.map(b => ({name: b.name, target: b.target, sold: b.sold})),
+        universe: seen.size,
+        month: products.map(b => ({name: b.name, target: b.target, sold: b.sold, shops: b.shops.size})),
         day: products.map(b => ({name: b.name, target: b.target / total, sold: b.day}))
       }
     };
@@ -646,8 +648,8 @@
     const add = (name, head, rows) => X.utils.book_append_sheet(book, X.utils.aoa_to_sheet([head, ...rows]), name);
     add('DSR', ['DSR', 'Team', 'Target CTN', 'Ach CTN', 'Ach %', 'Universe', 'Prod MTD', 'Zero Purchase MTD', 'CP %', 'LPPC', 'Strike %'],
       lists.team.map(p => [p.name, p.route, two(p.target), two(p.sold), one(p.kpi.ach), p.shops, p.productive, p.shops - p.productive, one(p.kpi.cp), two(p.kpi.lppc), one(p.kpi.strike)]));
-    add('Brands', ['Brand', 'Target CTN', 'Ach CTN', 'Remaining CTN', 'Ach %'],
-      lists.month.map(b => [b.name, two(b.target), two(b.sold), two(Math.max(0, b.target - b.sold)), b.target ? one(100 * b.sold / b.target) : '']));
+    add('Brands', ['Brand', 'Target CTN', 'Ach CTN', 'Remaining CTN', 'Ach %', 'Universe', 'Prod Shops', 'UP %'],
+      lists.month.map(b => [b.name, two(b.target), two(b.sold), two(Math.max(0, b.target - b.sold)), b.target ? one(100 * b.sold / b.target) : '', lists.universe, b.shops, lists.universe ? one(100 * b.shops / lists.universe) : 0]));
     add('Zero purchase', ['Shop Name', 'Code', 'PJP', 'Channel', 'Town', 'DSR'], lists.noOrder.map(s => [s.name, s.code, s.pjp, s.channel, s.town, s.dsr]));
     add('Leaderboard', ['Area', 'Rank', 'DSR', 'Score', 'Ach %', 'CP %', 'UP %', 'LPPC', 'Strike %'],
       lists.ranks.areas.flatMap(a => lists.ranks.belts[a].map((r, i) => {
