@@ -316,7 +316,7 @@
     const isMine = r => viewer.role === 'dsr' ? r.dsr === viewer.code : team.has(r.dsr);
     const area = viewer.role === 'admin' ? 'All Area' : areas.find(n => n !== 'All Area' && belts[n].some(isMine)) || areas[0] || '';
     const top = (belts[area] || [])[0];
-    const best = top && top.score > 0 ? {name: top.name, score: Number(top.score), area} : null;
+    const best = top && top.score > 0 ? {name: top.name, dsr: top.dsr, score: Number(top.score), area} : null;
     const ranks = {belts, areas, area, code: viewer.role === 'dsr' ? viewer.code : '', updated: viewer.role !== 'admin' && board.data ? board.data.updated_at : ''};
     if (PUBLISH_RANKS && viewer.role === 'admin' && !published) {
       published = true;
@@ -845,5 +845,15 @@
     return data.signedUrl;
   }
 
-  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, routeMap, stockRows, incentive, excel, changePassword, readSales, saveSales, mvrVisits, mvrShops, mvrBrands, saveMvr, mvrPhoto, user: () => me, staff: () => staff};
+
+  // DSR suit photos live in a private bucket; signed URLs only, never in GitHub.
+  // Path: <dsr_code>.jpg in bucket dsr-photos. Missing photo returns '' (initials shown).
+  async function dsrPhoto(code) {
+    const clean = String(code || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (!clean) return '';
+    const {data, error} = await sb.storage.from('dsr-photos').createSignedUrl(clean + '.jpg', 3600);
+    return error ? '' : data.signedUrl;
+  }
+
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, routeMap, stockRows, incentive, excel, changePassword, readSales, saveSales, mvrVisits, mvrShops, mvrBrands, saveMvr, mvrPhoto, dsrPhoto, user: () => me, staff: () => staff};
 })();
