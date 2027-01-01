@@ -42,6 +42,19 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .chart b{position:absolute;left:0;right:0;border-top:1px dashed #fff;pointer-events:none}
 .axis{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;color:var(--on-brand-2)}
 .readout{margin-top:10px;font-weight:500;min-height:22px}
+.ring-row{display:flex;align-items:center;gap:16px;margin-top:14px}
+.ring{flex:none;width:92px;height:92px}
+.ring circle{fill:none;stroke-width:10}
+.ring .track{stroke:#A24A4A}
+.ring .fill{stroke:#fff;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center}
+.ring text{fill:#fff;font-size:20px;font-weight:600;text-anchor:middle}
+.week{display:flex;align-items:flex-end;gap:8px;height:72px;margin:4px 16px 0}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.week i{display:block;width:100%;background:var(--brand);border-radius:3px 3px 0 0;min-height:4px}
+.week small{font-size:11px;color:var(--ink-2)}
+.incbar{height:10px;background:var(--brand-soft);border-radius:5px;margin:0 16px;overflow:hidden}
+.incbar i{display:block;height:100%;background:var(--brand);border-radius:5px}
+.badge{display:inline-block;min-width:22px;text-align:center;background:#B3261E;color:#fff;border-radius:11px;padding:2px 7px;font-size:12px;font-weight:600}
 
 .stats{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-bottom:1px solid var(--line);padding:14px 16px}
 .stats dt{font-size:13px;color:var(--ink-2)}
@@ -206,6 +219,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
     <div class="pace"><div class="wrap">
       <h1 id="headline" aria-live="polite">Loading sales</h1>
       <p class="sub" id="advice"></p>
+      <div class="ring-row" id="ringRow" hidden><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="Achievement"><circle class="track" cx="50" cy="50" r="42"/><circle class="fill" id="ringFill" cx="50" cy="50" r="42"/><text id="ringPct" x="50" y="57"></text></svg><p class="sub" id="ringNote"></p></div>
       <div id="chartBox" hidden>
         <div class="chart" id="chart" role="slider" tabindex="0" aria-label="Sales by day"></div>
         <div class="axis"><span id="first"></span><span id="line"></span><span id="last"></span></div>
@@ -218,6 +232,9 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
         <div><dt>Sold</dt><dd id="sold"></dd></div>
         <div><dt>Achieved</dt><dd id="achieved"></dd></div>
       </dl>
+      <div class="fix wrap" id="focusBox" hidden><h2>Today's focus</h2><div class="list" id="focusList"></div></div>
+      <div class="fix wrap" id="weekBox" hidden><h2>Last 7 selling days</h2><div class="list"><div class="week" id="weekList"></div><p class="note" id="weekNote"></p></div></div>
+      <div class="fix wrap" id="incBox" hidden><h2>Incentive</h2><div class="list"><a class="row" href="#incentive"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="grow"><strong id="incHead"></strong><small id="incDetail"></small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a><div class="incbar"><i id="incFill"></i></div><p class="note">Tap to see every incentive item.</p></div></div>
       <div class="fix wrap" id="keyBox" hidden><h2>Key numbers</h2><dl class="keys" id="keyList"></dl></div>
       <div class="fix wrap" id="bestBox" hidden><h2>Best DSR</h2><div class="list"><a class="row" href="#ranks"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span class="grow"><strong id="bestName"></strong><small id="bestDetail"></small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a></div></div>
       <div class="fix wrap"><h2>Fix today</h2><div class="list" id="fixes"></div></div>
@@ -262,7 +279,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <a class="row" href="#visits" data-no-dsr><svg aria-hidden="true"><use href="#i-clock"/></svg><span class="grow"><strong>Visit time</strong><small>First and last location, field hours</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#mvr"><svg aria-hidden="true"><use href="#i-camera"/></svg><span class="grow"><strong>Market visits (MVR)</strong><small>Shop photos and brands on the shelf</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#coverage"><svg aria-hidden="true"><use href="#i-pin"/></svg><span class="grow"><strong>Route coverage</strong><small>Planned shops visited on a day</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
-      <a class="row" href="#stock"><svg aria-hidden="true"><use href="#i-box"/></svg><span class="grow"><strong>Stock</strong><small>Low stock and end stock</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+      <a class="row" href="#stock"><svg aria-hidden="true"><use href="#i-box"/></svg><span class="grow"><strong>Stock</strong><small>Low stock and end stock</small></span><span class="badge" id="stockBadge" hidden></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#incentive"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="grow"><strong>Incentive</strong><small>Earned so far this month</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
     </div>
   </section>
@@ -462,7 +479,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=12"></script>
+<script src="redesign-data.js?v=13"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -528,7 +545,35 @@ function showHome(d) {
     $('bestName').textContent = d.best.name;
     $('bestDetail').textContent = 'Score ' + d.best.score.toFixed(1) + ' of 100, ' + areaName(d.best.area);
   }
+  const pct = d.target ? c.sold / d.target * 100 : 0, ringC = 2 * Math.PI * 42;
+  $('ringRow').hidden = false;
+  $('ringFill').style.strokeDasharray = ringC;
+  $('ringFill').style.strokeDashoffset = ringC * (1 - Math.min(100, pct) / 100);
+  $('ringPct').textContent = pct.toFixed(1) + '%';
+  $('ringNote').textContent = 'Achieved of ' + fmt(d.target) + ' cartons target';
+  $('focusBox').hidden = !(d.focus && d.focus.length);
+  $('focusList').replaceChildren(...(d.focus || []).map(f => {
+    const a = document.createElement('a'), t = document.createElement('span');
+    a.className = 'row'; a.href = '#' + f.screen; t.className = 'grow';
+    t.append(make('strong', '', f.title), make('small', '', f.detail));
+    a.append(icon(f.icon), t, icon('next'));
+    return a;
+  }));
+  const weekDays = [];
+  for (let n = d.today; n >= 1 && weekDays.length < 7; n--) if (c.works(n)) weekDays.unshift(n);
+  const weekMax = Math.max(1, ...weekDays.map(n => d.soldByDay[n] || 0));
+  $('weekBox').hidden = !weekDays.length;
+  $('weekList').replaceChildren(...weekDays.map(n => {
+    const box = make('div'), bar = make('i'), v = d.soldByDay[n] || 0;
+    bar.style.height = Math.max(6, v / weekMax * 52) + 'px';
+    bar.title = fmt(v) + ' cartons';
+    box.append(bar, make('small', '', new Date(d.year, d.month - 1, n).toLocaleDateString('en-GB', {weekday: 'short'}).slice(0, 2) + ' ' + n));
+    box.addEventListener('click', () => { $('weekNote').textContent = new Date(d.year, d.month - 1, n).toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'short'}) + ': ' + fmt(v) + ' cartons'; });
+    return box;
+  }));
+  $('weekNote').textContent = 'Tap a day to see cartons. Friday is off.';
   drawChart(d, c);
+  loadHomeExtras();
 
   $('fixes').replaceChildren(...d.fixes.map(f => {
     const a = document.createElement('a'), t = document.createElement('span');
@@ -585,6 +630,29 @@ function drawChart(d, c) {
     if (step) { e.preventDefault(); select(day + step); }
   };
   select(day);
+}
+
+let homeExtrasBusy = false;
+async function loadHomeExtras() {
+  if (mode !== 'live' || homeExtrasBusy) return;
+  homeExtrasBusy = true;
+  try {
+    await loadFile('incentive.js?v=1');
+    const list = await Live.incentive(), p = list[0];
+    if (p) {
+      const possible = p.items.reduce((a, i) => a + (Number(i.amount) || 0), 0);
+      $('incBox').hidden = false;
+      $('incHead').textContent = rupees(p.total) + ' earned so far';
+      $('incDetail').textContent = possible ? 'of ' + rupees(possible) + ' possible' : 'See incentive items';
+      $('incFill').style.width = (possible ? Math.min(100, p.total / possible * 100) : 0) + '%';
+    }
+  } catch (err) { $('incBox').hidden = true; }
+  try {
+    const s = await Live.stockRows(), low = s ? s.alerts.filter(x => x.level < 2).length : 0;
+    $('stockBadge').hidden = !low;
+    $('stockBadge').textContent = low;
+  } catch (err) { $('stockBadge').hidden = true; }
+  homeExtrasBusy = false;
 }
 
 async function loadHome() {

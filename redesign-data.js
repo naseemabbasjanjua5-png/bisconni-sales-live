@@ -319,6 +319,13 @@
     if (worst && worst.gap > 0) fixes.push({icon: 'box', title: worst.name + ' is ' + worst.gap.toLocaleString('en-US') + ' cartons behind', detail: 'Biggest product gap this month', screen: 'reports'});
     if (behind && viewer.role !== 'dsr') fixes.push({icon: 'team', title: behind + (behind === 1 ? ' DSR is' : ' DSRs are') + ' behind', detail: 'See who needs support', screen: 'team'});
 
+    const soldAll = members.reduce((a, p) => a + p.sold, 0), leftDays = total - done;
+    const focus = [];
+    if (leftDays > 0 && soldAll < target) focus.push({icon: 'target', title: 'Sell ' + Math.ceil((target - soldAll) / leftDays).toLocaleString('en-US') + ' cartons a day', detail: leftDays + (leftDays === 1 ? ' working day' : ' working days') + ' left this month', screen: 'reports'});
+    if (noOrder.length) focus.push({icon: 'shops', title: 'Visit ' + Math.min(3, noOrder.length) + ' shops with no order', detail: noOrder.slice(0, 3).map(s => s.name).join(', '), screen: 'shops'});
+    if (worst && worst.gap > 0) focus.push({icon: 'box', title: 'Push ' + worst.name, detail: worst.gap.toLocaleString('en-US') + ' cartons behind pace', screen: 'reports'});
+    if (behind && viewer.role !== 'dsr' && focus.length < 3) focus.push({icon: 'team', title: 'Support ' + behind + (behind === 1 ? ' DSR' : ' DSRs') + ' behind pace', detail: 'See who needs support', screen: 'team'});
+
     // Totals for everyone in view, with the same formulas as the ranking.
     const sum = get => [...team.values()].reduce((a, p) => a + get(p), 0);
     const whole = n => Math.round(n).toLocaleString('en-US');
@@ -332,7 +339,7 @@
     ];
     raw = {data, team, directory, baseline, stock, viewer, day, done, contact, names: byName};
     return {
-      home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes, best, keys},
+      home: {sample: false, area: (viewer.role === 'admin' ? 'All areas' : viewer.name) + ', data to ' + label(day), year, month: mon, today: date, target, holidays: [], soldByDay, fixes, best, keys, focus: focus.slice(0, 3)},
       lists: {
         dayLabel: label(day), noOrder, team: members, ranks,
         today: [...today.values()].filter(s => s.ctn > 0).sort((a, b) => b.ctn - a.ctn)
