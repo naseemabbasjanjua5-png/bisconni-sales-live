@@ -181,6 +181,32 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 button.act.lab{background:#fff;cursor:pointer;font:inherit;font-size:11px}
 .pot{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;background:var(--amber-soft);color:var(--amber);font-size:12px;font-weight:600}
 .qhead{padding:14px 16px 6px;font-size:13px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
+
+.avatar-wrap{position:relative;flex:none}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.rank-badge{position:absolute;right:-6px;bottom:-4px;background:#B8860B;color:#fff;font-size:11px;font-weight:600;border-radius:9px;padding:1px 6px;border:2px solid #fff}
+.skel{margin:14px 16px;border-radius:12px;background:linear-gradient(100deg,#E6E7EB 40%,#F4F5F7 50%,#E6E7EB 60%);background-size:200% 100%;animation:shimmer 1.2s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden}
+.confetti i{position:absolute;top:-12px;width:8px;height:14px;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
+.row,.person summary,.menu a,.wide-btn,.seg button{transition:background .18s ease,transform .12s ease}
+.row:active,.wide-btn:active,.seg button:active{transform:scale(.99)}
+section[data-screen]{animation:fadein .22s ease}
+@keyframes fadein{from{opacity:.4}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+html[data-theme=dark]{--brand:#C0394A;--brand-soft:#3A1620;--on-brand:#fff;--on-brand-2:#F3D9D9;--ink:#F2F0F3;--ink-2:#B9B5BE;--mist:#141216;--line:#332F38;--amber:#F2C078;--amber-soft:#3A2A12;color-scheme:dark}
+html[data-theme=dark] body{background:var(--mist)}
+html[data-theme=dark] .stats,html[data-theme=dark] .list,html[data-theme=dark] .menu,html[data-theme=dark] .group,html[data-theme=dark] .keys,html[data-theme=dark] .search,html[data-theme=dark] .field,html[data-theme=dark] .filters select,html[data-theme=dark] .pick input,html[data-theme=dark] .pick select,html[data-theme=dark] .wide-btn,html[data-theme=dark] .small-btn,html[data-theme=dark] button.act.lab,html[data-theme=dark] .yn button,html[data-theme=dark] .thumb{background:#201D24;color:var(--ink)}
+html[data-theme=dark] .seg{background:#2A262F}
+html[data-theme=dark] .seg button{color:var(--ink-2)}
+html[data-theme=dark] .seg button[aria-pressed=true]{background:#3A1620;color:#FFD9DE}
+html[data-theme=dark] .bar{background:#332F38}
+html[data-theme=dark] .tag{background:#173A28;color:#8FE3B0}
+html[data-theme=dark] .locbar{background:#173A28;color:#8FE3B0}
+html[data-theme=dark] .locbar.off{background:var(--amber-soft);color:var(--amber)}
+html[data-theme=dark] .skel{background:linear-gradient(100deg,#2A262F 40%,#3A3540 50%,#2A262F 60%);background-size:200% 100%}
+html[data-theme=dark] .rank-badge{border-color:#201D24}
 </style>
 </head>
 <body>
@@ -232,6 +258,7 @@ button.act.lab{background:#fff;cursor:pointer;font:inherit;font-size:11px}
         <p class="readout" id="readout"></p>
       </div>
     </div></div>
+    <div id="homeSkel"><div class="skel" style="height:74px"></div><div class="skel" style="height:110px"></div><div class="skel" style="height:110px"></div></div>
     <div id="details" hidden>
       <dl class="stats wrap">
         <div><dt>Target</dt><dd id="target"></dd></div>
@@ -242,7 +269,7 @@ button.act.lab{background:#fff;cursor:pointer;font:inherit;font-size:11px}
       <div class="fix wrap" id="weekBox" hidden><h2>Last 7 selling days</h2><div class="list"><div class="week" id="weekList"></div><p class="note" id="weekNote"></p></div></div>
       <div class="fix wrap" id="incBox" hidden><h2>Incentive</h2><div class="list"><a class="row" href="#incentive"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="grow"><strong id="incHead"></strong><small id="incDetail"></small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a><div class="incbar"><i id="incFill"></i></div><p class="note">Tap to see every incentive item.</p></div></div>
       <div class="fix wrap" id="keyBox" hidden><h2>Key numbers</h2><dl class="keys" id="keyList"></dl></div>
-      <div class="fix wrap" id="bestBox" hidden><h2>Best DSR</h2><div class="list"><a class="row" href="#ranks"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span class="grow"><strong id="bestName"></strong><small id="bestDetail"></small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a></div></div>
+      <div class="fix wrap" id="bestBox" hidden><h2>Best DSR</h2><div class="list"><a class="row" href="#ranks"><span class="avatar-wrap"><span class="avatar" id="bestAvatar"></span><span class="rank-badge">#1</span></span><span class="grow"><strong id="bestName"></strong><small id="bestDetail"></small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a></div></div>
       <div class="fix wrap"><h2>Fix today</h2><div class="list" id="fixes"></div></div>
     </div>
   </section>
@@ -259,6 +286,7 @@ button.act.lab{background:#fff;cursor:pointer;font:inherit;font-size:11px}
       <label>Town<select id="shopTown"></select></label>
     </div>
     <button class="wide-btn" id="shopRouteMap" type="button">Route map, today's planned shops</button>
+    <div id="shopSkel"><div class="skel" style="height:68px"></div><div class="skel" style="height:68px"></div><div class="skel" style="height:68px"></div></div>
     <div class="list" id="shopList"></div>
     <p class="note" id="shopNote" aria-live="polite">Loading shops</p>
     <button class="wide-btn" id="shopMore" type="button" hidden>Show more shops</button>
@@ -298,6 +326,7 @@ button.act.lab{background:#fff;cursor:pointer;font:inherit;font-size:11px}
       <button type="button" data-pick="team:behind" aria-pressed="true">Needs support</button>
       <button type="button" data-pick="team:best" aria-pressed="false">Top sales</button>
     </div>
+    <div id="teamSkel"><div class="skel" style="height:72px"></div><div class="skel" style="height:72px"></div><div class="skel" style="height:72px"></div></div>
     <div class="list" id="teamList"></div>
     <p class="note" id="teamNote">Loading team</p>
   </section>
@@ -502,7 +531,7 @@ button.act.lab{background:#fff;cursor:pointer;font:inherit;font-size:11px}
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=14"></script>
+<script src="redesign-data.js?v=15"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -563,9 +592,12 @@ function showHome(d) {
     box.append(make('dt', '', k.name), make('dd', '', k.value), make('dd', '', k.detail));
     return box;
   }));
+  $('homeSkel').hidden = true;
   $('bestBox').hidden = !d.best;
   if (d.best) {
     $('bestName').textContent = d.best.name;
+    setAvatar($('bestAvatar'), d.best.name, d.best.dsr);
+    celebrateBest(d.best);
     $('bestDetail').textContent = 'Score ' + d.best.score.toFixed(1) + ' of 100, ' + areaName(d.best.area);
   }
   const pct = d.target ? c.sold / d.target * 100 : 0, ringC = 2 * Math.PI * 42;
@@ -887,6 +919,7 @@ async function loadLists() {
     homeData = result[0];
     lists = result[1];
     document.querySelectorAll('[data-sample]').forEach(e => { e.hidden = !homeData.sample; });
+    $('shopSkel').hidden = $('teamSkel').hidden = true;
     drawShops();
     drawReports();
     drawTeam();
@@ -894,6 +927,7 @@ async function loadLists() {
     drawDaily();
     drawSearch();
   } catch (err) {
+    $('shopSkel').hidden = $('teamSkel').hidden = true;
     $('shopNote').textContent = $('reportNote').textContent = $('productSum').textContent = $('teamNote').textContent = err.help || 'Could not load. Check your internet, then tap refresh.';
   }
 }
@@ -935,7 +969,7 @@ function drawTeam() {
     };
     box.dataset.name = p.name;
     box.open = open.has(p.name);
-    const avatar = make('span', 'avatar', p.name.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase());
+    const avatar = make('span', 'avatar'); setAvatar(avatar, p.name, p.code);
     avatar.setAttribute('aria-hidden', 'true');
     text.append(make('strong', '', p.name), make('small', '', p.route + (p.onRoute ? ', location on' : ', location off')));
     const side = make('span', 'side');
@@ -961,10 +995,57 @@ function drawTeam() {
     : 'No DSRs in this team yet.';
 }
 
+
+const photoCache = new Map();
+function setAvatar(el, name, code) {
+  el.textContent = String(name || '?').split(' ').filter(Boolean).slice(-2).map(w => w[0]).join('').toUpperCase() || '?';
+  if (!code || mode !== 'live' || !Live.dsrPhoto) return;
+  if (!photoCache.has(code)) photoCache.set(code, Live.dsrPhoto(code).catch(() => ''));
+  photoCache.get(code).then(url => {
+    if (!url || !el.isConnected) return;
+    const img = document.createElement('img');
+    img.alt = ''; img.loading = 'lazy'; img.src = url;
+    img.onerror = () => img.remove();
+    el.textContent = ''; el.append(img);
+  });
+}
+function celebrateBest(best) {
+  try {
+    const key = 'bisconni_best_seen', id = (best.dsr || best.name) + ':' + best.area;
+    const seen = localStorage.getItem(key);
+    localStorage.setItem(key, id);
+    if (!seen || seen === id || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch (err) { return; }
+  const box = make('div', 'confetti'), colors = ['#800000', '#C9A227', '#1B6B45', '#6FA8E8', '#C77A12'];
+  for (let i = 0; i < 60; i++) {
+    const bit = document.createElement('i');
+    bit.style.left = Math.random() * 100 + '%';
+    bit.style.background = colors[i % colors.length];
+    bit.style.animationDelay = (Math.random() * .5) + 's';
+    box.append(bit);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 3200);
+  toast('New Best DSR: ' + best.name);
+}
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : '';
+  try { localStorage.setItem('bisconni_theme', dark ? 'dark' : 'light'); } catch (err) {}
+  toast(dark ? 'Dark mode on' : 'Dark mode off');
+}
+try { if (localStorage.getItem('bisconni_theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (err) {}
+document.addEventListener('click', e => {
+  if (e.target.closest('.menu a, .row, .wide-btn, .seg button')) {
+    try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
+  }
+}, {passive: true});
+
 const MORE = [
   {title: 'Work', rows: [
     ['book', 'Product catalogue', 'Brands and pack sizes'],
-    ['download', 'App update', 'Check for a new version']]},
+    ['download', 'App update', 'Check for a new version'],
+    ['more', 'Dark mode', 'Easier on the eyes at night']]},
   {title: 'Admin', admin: true, rows: [
     ['team', 'App users and phones', 'Approve a new phone or unlock an account'],
     ['upload', 'Upload outlet list', 'Add shop phone numbers and locations'],
@@ -1001,6 +1082,7 @@ function drawMore() {
         else if (iconName === 'lock') location.hash = 'password';
         else if (iconName === 'box') location.hash = 'files';
         else if (iconName === 'download') location.hash = 'update';
+        else if (iconName === 'more') toggleTheme();
         else if (iconName === 'finger') toggleFingerprint();
         else toast(title + ' will open here when the real app is connected.');
       });
@@ -1399,7 +1481,9 @@ function drawRanks() {
     };
     const pc = v => Number(v || 0).toFixed(1) + '%';
     text.append(make('strong', '', r.name + (me ? ' (you)' : '')), make('small', '', 'Achievement ' + pc(k.ach)));
-    head.append(make('span', 'avatar', String(r.rank || i + 1)), text, make('span', 'pct', Number(r.score || 0).toFixed(1)), icon('next'));
+    const av = make('span', 'avatar'); if ((r.rank || i + 1) === 1) setAvatar(av, r.name, r.dsr); else av.textContent = String(r.rank || i + 1);
+    const wrap = make('span', 'avatar-wrap'); wrap.append(av, make('span', 'rank-badge', '#' + (r.rank || i + 1)));
+    head.append(wrap, text, make('span', 'pct', Number(r.score || 0).toFixed(1)), icon('next'));
     fact('Achievement', pc(k.ach));
     fact('Productive calls (CP)', pc(k.cp));
     fact('Shops covered (UP)', pc(k.up));
