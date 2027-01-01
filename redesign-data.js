@@ -209,7 +209,7 @@
     });
     if (!target) throw Object.assign(new Error('No target'), {help: 'No target has been uploaded for this team yet.'});
 
-    const soldByDay = {}, bought = new Set(), last = new Map(), today = new Map();
+    const soldByDay = {}, bought = new Set(), last = new Map(), today = new Map(), soldByShop = new Map();
     data.dump.forEach(r => {
       const person = team.get(r[1]);
       if (!person) return;
@@ -223,6 +223,7 @@
       b.sold += ctn;
       b.shops.add(r[3]);
       bought.add(r[3]);
+      soldByShop.set(r[3], (soldByShop.get(r[3]) || 0) + ctn);
       person.own.add(r[3]);
       person.invoices.add(r[5]);
       person.lines.add(r[5] + '|' + r[9]);
@@ -238,6 +239,30 @@
       const [y, m, d] = iso.split('-').map(Number);
       return new Date(y, m - 1, d).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
     };
+    // Estimated potential for a zero-order shop: average cartons sold this month
+    // per universe shop in the same channel, in this viewer's scope. It is an
+    // estimate for sorting only, never a rupee value or a promise.
+    const channelOf = new Map(), channelShops = new Map();
+    data.universe.forEach(r => {
+      if (!team.has(r[0]) || channelOf.has(r[2])) return;
+      channelOf.set(r[2], r[5] || '');
+      channelShops.set(r[5] || '', (channelShops.get(r[5] || '') || 0) + 1);
+    });
+    const channelSold = new Map();
+    soldByShop.forEach((ctn, code) => {
+      if (!channelOf.has(code)) return;
+      const ch = channelOf.get(code);
+      channelSold.set(ch, (channelSold.get(ch) || 0) + ctn);
+    });
+    const allSold = [...channelSold.values()].reduce((a, v) => a + v, 0);
+    const allShops = [...channelShops.values()].reduce((a, v) => a + v, 0);
+    const potentialOf = channel => {
+      const shops = channelShops.get(channel || '') || 0;
+      const avg = shops && channelSold.has(channel || '')
+        ? channelSold.get(channel || '') / shops
+        : allShops ? allSold / allShops : 0;
+      return Math.round(avg * 10) / 10;
+    };
     const seen = new Set(), noOrder = [];
     data.universe.forEach(r => {
       const person = team.get(r[0]);
@@ -247,9 +272,9 @@
       if (person.own.has(r[2])) person.productive++;
       if (bought.has(r[2])) { person.visited++; return; }
       const place = [r[4], r[6]].filter(Boolean).join(', ');
-      noOrder.push({name: r[3] || r[2], detail: place + (last.has(r[2]) ? ', last order ' + label(last.get(r[2])) : ''), ...contact(r[2]), dsr: person.name, town: r[6] || '', code: r[2], pjp: r[4] || '', channel: r[5] || ''});
+      noOrder.push({name: r[3] || r[2], detail: place + (last.has(r[2]) ? ', last order ' + label(last.get(r[2])) : ''), ...contact(r[2]), dsr: person.name, town: r[6] || '', code: r[2], pjp: r[4] || '', channel: r[5] || '', potential: potentialOf(r[5] || '')});
     });
-    noOrder.sort((a, b) => a.detail.localeCompare(b.detail) || a.name.localeCompare(b.name));
+    noOrder.sort((a, b) => b.potential - a.potential || a.detail.localeCompare(b.detail) || a.name.localeCompare(b.name));
 
     // Ranking, same score as the current app: achievement 35, calls 25, shops 20, products per bill 10, strike 10.
     field = data.fieldtime;
@@ -343,7 +368,7 @@
       lists: {
         dayLabel: label(day), noOrder, team: members, ranks,
         today: [...today.values()].filter(s => s.ctn > 0).sort((a, b) => b.ctn - a.ctn)
-          .map(s => ({name: s.name, detail: (s.pjp ? s.pjp + ', ' : '') + s.ctn.toFixed(1) + ' cartons', ...contact(s.code), dsr: s.dsr, town: towns.get(s.code) || ''})),
+          .map(s => ({name: s.name, detail: (s.pjp ? s.pjp + ', ' : '') + s.ctn.toFixed(1) + ' cartons', ...contact(s.code), dsr: s.dsr, town: towns.get(s.code) || '', code: s.code, pjp: s.pjp || ''})),
         universe: seen.size,
         month: products.map(b => ({name: b.name, target: b.target, sold: b.sold, shops: b.shops.size})),
         day: products.map(b => ({name: b.name, target: b.target / total, sold: b.day}))
@@ -614,6 +639,32 @@
     }).filter(p => p.planned);
   }
 
+  // Today's planned shops for everyone in this viewer's scope, with the saved
+  // shop phone and location. Same plan rule as coverage and MVR: the next
+  // working day's route, Fridays off. Shops without a location keep lat null
+  // so the screen can list them below the map.
+  async function routeMap() {
+    await ready();
+    const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Karachi'});
+    const plannedDay = nextWorkingDay(today), shops = [], seen = new Set();
+    [...raw.team.values()].forEach(p => {
+      routeShops(p.code, plannedDay).forEach(r => {
+        const key = p.code + '|' + r[2];
+        if (seen.has(key)) return;
+        seen.add(key);
+        const c = raw.contact(r[2]);
+        const parts = String(c.location || '').split(',').map(Number);
+        const ok = parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])
+          && Math.abs(parts[0]) <= 90 && Math.abs(parts[1]) <= 180 && (parts[0] || parts[1]);
+        shops.push({code: r[2], name: r[3] || r[2], pjp: r[4] || '', channel: r[5] || '', town: r[6] || '',
+          dsr: p.name, phone: c.phone || '', location: ok ? c.location : '',
+          lat: ok ? parts[0] : null, lng: ok ? parts[1] : null});
+      });
+    });
+    shops.sort((a, b) => a.dsr.localeCompare(b.dsr) || a.pjp.localeCompare(b.pjp) || a.name.localeCompare(b.name));
+    return {date: today, plannedDay, shops};
+  }
+
   async function stockRows() {
     await ready();
     const {data, team, stock, viewer, day, done} = raw;
@@ -794,5 +845,5 @@
     return data.signedUrl;
   }
 
-  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, stockRows, incentive, excel, changePassword, readSales, saveSales, mvrVisits, mvrShops, mvrBrands, saveMvr, mvrPhoto, user: () => me, staff: () => staff};
+  window.Live = {check, signIn, signOut, load, readOutlets, saveContacts, askReset, setScope, startSharing, users, unlockPhone, rejectPhone, route, visits, coverage, routeMap, stockRows, incentive, excel, changePassword, readSales, saveSales, mvrVisits, mvrShops, mvrBrands, saveMvr, mvrPhoto, user: () => me, staff: () => staff};
 })();
