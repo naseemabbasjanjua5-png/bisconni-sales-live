@@ -176,6 +176,11 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 .keys dt{font-weight:500}
 .keys dd{font-size:26px;line-height:1.3;font-weight:600;color:var(--brand);font-variant-numeric:tabular-nums}
 .keys dd+dd{font-size:13px;font-weight:400;color:var(--ink-2)}
+.act.lab{width:auto;min-width:54px;height:54px;padding:4px 6px;gap:1px;font-size:11px;font-weight:600;text-decoration:none}
+.act.lab svg{width:20px;height:20px}
+button.act.lab{background:#fff;cursor:pointer;font:inherit;font-size:11px}
+.pot{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;background:var(--amber-soft);color:var(--amber);font-size:12px;font-weight:600}
+.qhead{padding:14px 16px 6px;font-size:13px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -209,6 +214,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 <header class="top"><div class="top-in">
   <img src="icons/icon-192.png" width="44" height="44" alt="">
   <div class="grow"><strong>Bisconni Sales</strong><span id="area">Loading</span></div>
+  <button class="icon-btn" id="globalSearchBtn" type="button" aria-label="Search shops, brands and DSRs"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
   <button class="icon-btn" id="refresh" type="button" aria-label="Refresh sales"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button>
 </div></header>
 
@@ -252,6 +258,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <label>DSR<select id="shopDsr"></select></label>
       <label>Town<select id="shopTown"></select></label>
     </div>
+    <button class="wide-btn" id="shopRouteMap" type="button">Route map, today's planned shops</button>
     <div class="list" id="shopList"></div>
     <p class="note" id="shopNote" aria-live="polite">Loading shops</p>
     <button class="wide-btn" id="shopMore" type="button" hidden>Show more shops</button>
@@ -278,6 +285,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
       <a class="row" href="#daily"><svg aria-hidden="true"><use href="#i-target"/></svg><span class="grow"><strong>Daily target</strong><small>Cartons needed each day</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#visits" data-no-dsr><svg aria-hidden="true"><use href="#i-clock"/></svg><span class="grow"><strong>Visit time</strong><small>First and last location, field hours</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#mvr"><svg aria-hidden="true"><use href="#i-camera"/></svg><span class="grow"><strong>Market visits (MVR)</strong><small>Shop photos and brands on the shelf</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+      <a class="row" href="#routemap"><svg aria-hidden="true"><use href="#i-pin"/></svg><span class="grow"><strong>Route map</strong><small>Today's planned shops on a map</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#coverage"><svg aria-hidden="true"><use href="#i-pin"/></svg><span class="grow"><strong>Route coverage</strong><small>Planned shops visited on a day</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#stock"><svg aria-hidden="true"><use href="#i-box"/></svg><span class="grow"><strong>Stock</strong><small>Low stock and end stock</small></span><span class="badge" id="stockBadge" hidden></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
       <a class="row" href="#incentive"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="grow"><strong>Incentive</strong><small>Earned so far this month</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
@@ -445,6 +453,21 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
     <p class="error" id="mvrError" aria-live="polite"></p>
     <button class="wide-btn main" id="mvrSave" type="button">Save visit</button>
   </section>
+  <section class="page wrap" data-screen="search" hidden>
+    <h1>Search</h1>
+    <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="globalSearch" type="search" placeholder="Shop, brand or DSR" aria-label="Search shop, brand or DSR" autocomplete="off"></label>
+    <div id="searchResults"></div>
+    <p class="note" id="searchNote" aria-live="polite">Type at least 2 letters.</p>
+  </section>
+  <section class="page wrap" data-screen="routemap" hidden>
+    <h1>Route map</h1>
+    <label class="pick" id="planDsrBox" hidden>DSR<select id="planDsr"></select></label>
+    <p class="note" id="planNote" aria-live="polite">Loading today's planned route</p>
+    <div class="map" id="planMap" hidden></div>
+    <h2 id="planNoLocTitle" hidden>Shops without location</h2>
+    <div class="list" id="planNoLoc" hidden></div>
+    <p class="note" id="planNoLocNote"></p>
+  </section>
   <section data-screen="login" hidden>
     <div class="login-top"><img src="icons/icon-512.png" width="128" height="128" alt=""><p>Bisconni Sales</p></div>
     <form class="login-form" id="loginForm" novalidate>
@@ -479,7 +502,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--line);background:no
 </ul></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="redesign-data.js?v=13"></script>
+<script src="redesign-data.js?v=14"></script>
 <script>
 const SAMPLE = {
   sample: true, area: 'North territory', year: 2026, month: 12, today: 24,
@@ -669,12 +692,15 @@ const SAMPLE_LISTS = {
     name: 'Sample shop ' + (i + 1),
     detail: 'Route ' + (i % 4 + 1) + ', last order ' + (62 - i) + ' days ago',
     phone: i % 3 < 2 ? '0000000000' : '',
-    location: i % 3 === 0 ? 'Lahore, Pakistan' : ''
+    location: i % 3 === 0 ? '31.52,74.35' : '',
+    code: 'S' + (i + 1), pjp: 'Route ' + (i % 4 + 1),
+    channel: ['Wholesale', 'Retail', 'General Trade'][i % 3],
+    potential: Math.round((38 - i) * 1.7 * 10) / 10
   })),
   today: Array.from({length: 61}, (_, i) => ({
     name: 'Sample shop ' + (i + 39),
     detail: 'Route ' + (i % 4 + 1) + ', ' + (i < 44 ? 7 : 6) + ' cartons',
-    phone: '', location: ''
+    phone: '', location: '', code: 'S' + (i + 39), pjp: 'Route ' + (i % 4 + 1), channel: 'Retail'
   })),
   month: [
     {name: 'Cream biscuits', target: 4200, sold: 2562},
@@ -710,6 +736,48 @@ function action(iconName, label, href) {
   return a;
 }
 
+// Quick action with a visible label. Callers add it only when the action exists,
+// so a missing phone or location never leaves an empty button.
+function quickAction(iconName, label, href) {
+  const a = make('a', 'act lab');
+  a.href = href;
+  a.setAttribute('aria-label', label);
+  a.append(icon(iconName), make('span', '', label.split(' ')[0]));
+  return a;
+}
+
+async function openMvrFor(shop) {
+  try {
+    toast('Loading visit for ' + shop.name);
+    const data = await Live.mvrShops();
+    const found = data.shops.find(s => String(s.code) === String(shop.code));
+    if (!found) { toast('This shop is not on your list.'); return; }
+    mvrData = data;
+    mvrShop = found;
+    location.hash = 'mvrform';
+  } catch (err) {
+    toast('The visit could not load. Check your internet and try again.');
+  }
+}
+
+function shopActions(row, s) {
+  if (s.phone) row.append(quickAction('phone', 'Call ' + s.name, 'tel:' + s.phone.replace(/[^\d+]/g, '')));
+  if (s.location) {
+    const map = quickAction('pin', 'Directions to ' + s.name, 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(s.location));
+    map.target = '_blank';
+    map.rel = 'noopener';
+    row.append(map);
+  }
+  if (s.code && typeof isDsr === 'function' && isDsr()) {
+    const mvr = make('button', 'act lab');
+    mvr.type = 'button';
+    mvr.setAttribute('aria-label', 'MVR visit for ' + s.name);
+    mvr.append(icon('camera'), make('span', '', 'MVR'));
+    mvr.addEventListener('click', () => openMvrFor(s));
+    row.append(mvr);
+  }
+}
+
 function drawShops() {
   if (!lists) return;
   document.querySelector('[data-pick="shops:noOrder"]').textContent = 'No order (' + lists.noOrder.length + ')';
@@ -728,17 +796,17 @@ function drawShops() {
   $('shopList').replaceChildren(...visible.map(s => {
     const row = make('div', 'row'), text = make('span', 'grow');
     text.append(make('strong', '', s.name), make('small', '', s.detail));
+    if (view.shops === 'noOrder' && s.potential > 0) {
+      text.append(document.createElement('br'),
+        make('span', 'pot', 'Est. potential ~' + s.potential.toFixed(1) + ' cartons a month'));
+    }
     row.append(text);
-    if (s.phone) row.append(action('phone', 'Call ' + s.name, 'tel:' + s.phone.replace(/[^\d+]/g, '')));
-    if (s.location) {
-      const map = action('pin', 'Directions to ' + s.name, 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(s.location));
-      map.target = '_blank';
-      map.rel = 'noopener';
-      row.append(map);
-    } else if (s.phone) row.append(make('span', 'act blank'));
+    shopActions(row, s);
     return row;
   }));
-  $('shopNote').textContent = found.length ? 'Showing ' + visible.length + ' of ' + found.length + ' shops'
+  $('shopNote').textContent = found.length
+    ? 'Showing ' + visible.length + ' of ' + found.length + ' shops'
+      + (view.shops === 'noOrder' ? '. Sorted by estimated potential: average cartons per shop in the same channel this month. Estimate only, not a promise.' : '')
     : words ? 'No shop matches this search. Check the spelling or try the route number.' : 'No shops in this list.';
   $('shopMore').hidden = visible.length >= found.length;
 }
@@ -824,6 +892,7 @@ async function loadLists() {
     drawTeam();
     drawRanks();
     drawDaily();
+    drawSearch();
   } catch (err) {
     $('shopNote').textContent = $('reportNote').textContent = $('productSum').textContent = $('teamNote').textContent = err.help || 'Could not load. Check your internet, then tap refresh.';
   }
@@ -1216,6 +1285,17 @@ function drawCatalogue() {
 }
 $('catSearch').addEventListener('input', drawCatalogue);
 
+function loadLeaflet() {
+  if (!document.getElementById('leafletCss')) {
+    const css = document.createElement('link');
+    css.id = 'leafletCss';
+    css.rel = 'stylesheet';
+    css.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+    document.head.append(css);
+  }
+  return loadFile('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
+}
+
 let routeMap = null, routeLayer = null;
 const clockTime = t => new Date(t).toLocaleTimeString('en-GB', {timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true});
 function metres(a, b) {
@@ -1244,14 +1324,7 @@ $('routeShow').addEventListener('click', async () => {
   try {
     const points = await Live.route(code, date);
     if (!points.length) { $('routeNote').textContent = 'No route was recorded for this DSR on this day.'; return; }
-    if (!document.getElementById('leafletCss')) {
-      const css = document.createElement('link');
-      css.id = 'leafletCss';
-      css.rel = 'stylesheet';
-      css.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
-      document.head.append(css);
-    }
-    await loadFile('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
+    await loadLeaflet();
     drawRoute(points);
   } catch (err) {
     $('routeNote').textContent = 'The route could not load. Check your internet and try again.';
@@ -1823,6 +1896,148 @@ $('mvrSave').addEventListener('click', async () => {
     $('mvrSave').disabled = false;
   }
 });
+// Global search: only data already loaded for this login. No new fetch.
+function searchPool() {
+  if (!lists) return null;
+  const shops = new Map();
+  [['noOrder', lists.noOrder || []], ['today', lists.today || []]].forEach(([tab, rows]) =>
+    rows.forEach(s => { const k = String(s.code || s.name + '|' + (s.dsr || '')); if (!shops.has(k)) shops.set(k, {...s, tab}); }));
+  const brands = new Map((lists.month || []).map(b => [b.name.toLowerCase(), b.name]));
+  if (window.CATALOGUE) window.CATALOGUE.brands.forEach(b => { if (!brands.has(b.brand.toLowerCase())) brands.set(b.brand.toLowerCase(), b.brand); });
+  return {shops: [...shops.values()], brands: [...brands.values()], team: roleNow() === 'dsr' ? [] : (lists.team || [])};
+}
+
+function jumpShop(s) {
+  view.shops = s.tab || 'noOrder';
+  view.shown = 10;
+  document.querySelectorAll('[data-pick^="shops:"]').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.pick === 'shops:' + view.shops)));
+  $('shopSearch').value = s.name;
+  $('shopDsr').value = '';
+  $('shopTown').value = '';
+  location.hash = 'shops';
+  drawShops();
+}
+function jumpBrand(name) {
+  view.cat = 'All';
+  document.querySelectorAll('[data-pick^="cat:"]').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.pick === 'cat:All')));
+  $('catSearch').value = name;
+  location.hash = 'catalogue';
+  if (window.CATALOGUE) drawCatalogue();
+}
+function jumpDsr(p) {
+  location.hash = 'team';
+  drawTeam();
+  const box = [...$('teamList').querySelectorAll('details')].find(d => d.dataset.name === p.name);
+  if (box) { box.open = true; box.scrollIntoView({block: 'start'}); }
+}
+
+function drawSearch() {
+  const box = $('searchResults');
+  if (!box) return;
+  const words = $('globalSearch').value.trim().toLowerCase(), pool = searchPool();
+  if (!pool) { box.replaceChildren(); $('searchNote').textContent = 'Loading your shops, brands and team.'; return; }
+  if (words.length < 2) { box.replaceChildren(); $('searchNote').textContent = 'Type at least 2 letters.'; return; }
+  const has = text => String(text || '').toLowerCase().includes(words);
+  const groups = [
+    ['Shops', pool.shops.filter(s => has(s.name) || has(s.detail) || has(s.dsr) || has(s.town)),
+      s => [s.name, [s.detail, s.dsr].filter(Boolean).join(', '), () => jumpShop(s)]],
+    ['Brands', pool.brands.filter(has),
+      name => [name, 'Open in product catalogue', () => jumpBrand(name)]],
+    ['DSRs', pool.team.filter(p => has(p.name) || has(p.route)),
+      p => [p.name, p.route + ', ' + percent(p) + ' of target', () => jumpDsr(p)]]
+  ];
+  let total = 0;
+  box.replaceChildren(...groups.flatMap(([title, rows, line]) => {
+    if (!rows.length) return [];
+    total += rows.length;
+    const list = make('div', 'list');
+    rows.slice(0, 8).forEach(r => {
+      const [name, detail, go] = line(r);
+      const row = make('button', 'row'), text = make('span', 'grow');
+      row.type = 'button';
+      text.append(make('strong', '', name), make('small', '', detail));
+      row.append(text, icon('next'));
+      row.addEventListener('click', go);
+      list.append(row);
+    });
+    return [make('h2', 'qhead', title + ' (' + rows.length + ')'), list];
+  }));
+  $('searchNote').textContent = total
+    ? total + (total === 1 ? ' result' : ' results') + ' in your area. Tap a result to open it.'
+    : 'Nothing matches. Check the spelling.';
+}
+$('globalSearch').addEventListener('input', drawSearch);
+$('globalSearchBtn').addEventListener('click', () => { location.hash = 'search'; });
+$('shopRouteMap').addEventListener('click', () => { location.hash = 'routemap'; });
+
+// Route map: today's planned shops, pins from saved shop locations.
+let planData = null, planMap = null, planLayer = null;
+async function openRouteMap() {
+  if (mode !== 'live') { $('planNote').textContent = 'Sign in to see the route map.'; return; }
+  $('planNote').textContent = "Loading today's planned route";
+  try {
+    const [data] = await Promise.all([Live.routeMap(), loadLeaflet()]);
+    planData = data;
+    const names = [...new Set(data.shops.map(s => s.dsr))].sort((a, b) => a.localeCompare(b));
+    $('planDsrBox').hidden = names.length < 2;
+    const keep = $('planDsr').value;
+    $('planDsr').replaceChildren(new Option('All DSRs', ''), ...names.map(n => new Option(n, n)));
+    $('planDsr').value = names.includes(keep) ? keep : '';
+    drawRouteMap();
+  } catch (err) {
+    $('planNote').textContent = 'The route map could not load. Check your internet and open this screen again.';
+  }
+}
+function drawRouteMap() {
+  if (!planData) return;
+  const dsr = $('planDsr').value;
+  const shops = planData.shops.filter(s => !dsr || s.dsr === dsr);
+  const pinned = shops.filter(s => s.lat !== null), noLoc = shops.filter(s => s.lat === null);
+  $('planNote').textContent = shops.length
+    ? shops.length + " planned shops today, " + pinned.length + ' on the map, ' + noLoc.length + ' without location. Planned route is the next working day route. Friday is off.'
+    : 'No planned shops were found for today.';
+  $('planMap').hidden = !pinned.length;
+  if (pinned.length) {
+    if (!planMap) {
+      planMap = L.map('planMap');
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'}).addTo(planMap);
+    }
+    if (planLayer) planLayer.remove();
+    planLayer = L.featureGroup().addTo(planMap);
+    pinned.forEach(s => {
+      const pop = make('div');
+      pop.append(make('strong', '', s.name), document.createElement('br'),
+        make('span', '', [s.pjp, s.town, s.dsr].filter(Boolean).join(', ')));
+      if (s.location) {
+        const go = make('a', '', 'Directions');
+        go.href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(s.location);
+        go.target = '_blank';
+        go.rel = 'noopener';
+        pop.append(document.createElement('br'), go);
+      }
+      L.circleMarker([s.lat, s.lng], {radius: 8, color: '#fff', weight: 2, fillColor: '#800000', fillOpacity: 1})
+        .bindPopup(pop).addTo(planLayer);
+    });
+    planMap.invalidateSize();
+    planMap.fitBounds(planLayer.getBounds(), {padding: [28, 28], maxZoom: 16});
+  }
+  $('planNoLocTitle').hidden = $('planNoLoc').hidden = !noLoc.length;
+  $('planNoLoc').replaceChildren(...noLoc.slice(0, 100).map(s => {
+    const row = make('div', 'row'), text = make('span', 'grow');
+    text.append(make('strong', '', s.name),
+      make('small', '', [s.pjp, s.town, s.dsr].filter(Boolean).join(', ')));
+    row.append(text);
+    shopActions(row, s);
+    return row;
+  }));
+  $('planNoLocNote').textContent = noLoc.length > 100
+    ? 'Showing 100 of ' + noLoc.length + ' shops without location. Choose one DSR above to see the rest.'
+    : noLoc.length ? 'These shops have no saved location, so they cannot be pinned. Upload the outlet list to add locations.' : '';
+}
+$('planDsr').addEventListener('change', drawRouteMap);
+
 function openScreen() {
   const all = [...document.querySelectorAll('[data-screen]')];
   const want = location.hash.slice(1);
@@ -1840,9 +2055,11 @@ function openScreen() {
   if (id === 'incentive') openIncentive();
   if (id === 'update') checkUpdate();
   if (id === 'mvr') openMvr();
+  if (id === 'routemap') openRouteMap();
+  if (id === 'search') { drawSearch(); $('globalSearch').focus(); }
   if (id === 'mvrform') openMvrForm(); else stopCamera();
   document.querySelectorAll('.menu a').forEach(a => {
-    if (a.hash === '#' + (['upload', 'users', 'route', 'catalogue', 'password', 'files', 'update'].includes(id) ? 'more' : ['ranks', 'daily', 'visits', 'coverage', 'stock', 'incentive'].includes(id) || (['mvr', 'mvrform'].includes(id) && role !== 'dsr') ? 'reports' : id === 'mvrform' ? 'mvr' : id)) a.setAttribute('aria-current', 'page');
+    if (a.hash === '#' + (['upload', 'users', 'route', 'catalogue', 'password', 'files', 'update'].includes(id) ? 'more' : ['ranks', 'daily', 'visits', 'coverage', 'stock', 'incentive', 'routemap'].includes(id) || (['mvr', 'mvrform'].includes(id) && role !== 'dsr') ? 'reports' : id === 'mvrform' ? 'mvr' : id)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);
