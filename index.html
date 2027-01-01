@@ -47,7 +47,7 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .ring circle{fill:none;stroke-width:10}
 .ring .track{stroke:#A24A4A}
 .ring .fill{stroke:#fff;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center}
-.ring text{fill:#fff;font-size:20px;font-weight:600;text-anchor:middle}
+.ring text{fill:#fff;stroke:none;font-size:19px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-anchor:middle;dominant-baseline:central}
 .week{display:flex;align-items:flex-end;gap:8px;height:72px;margin:4px 16px 0}
 .week div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
 .week i{display:block;width:100%;background:var(--brand);border-radius:3px 3px 0 0;min-height:4px}
@@ -251,7 +251,7 @@ html[data-theme=dark] .rank-badge{border-color:#201D24}
     <div class="pace"><div class="wrap">
       <h1 id="headline" aria-live="polite">Loading sales</h1>
       <p class="sub" id="advice"></p>
-      <div class="ring-row" id="ringRow" hidden><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="Achievement"><circle class="track" cx="50" cy="50" r="42"/><circle class="fill" id="ringFill" cx="50" cy="50" r="42"/><text id="ringPct" x="50" y="57"></text></svg><p class="sub" id="ringNote"></p></div>
+      <div class="ring-row" id="ringRow" hidden><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="Achievement"><circle class="track" cx="50" cy="50" r="42"/><circle class="fill" id="ringFill" cx="50" cy="50" r="42"/><text id="ringPct" x="50" y="51"></text></svg><p class="sub" id="ringNote"></p></div>
       <div id="chartBox" hidden>
         <div class="chart" id="chart" role="slider" tabindex="0" aria-label="Sales by day"></div>
         <div class="axis"><span id="first"></span><span id="line"></span><span id="last"></span></div>
